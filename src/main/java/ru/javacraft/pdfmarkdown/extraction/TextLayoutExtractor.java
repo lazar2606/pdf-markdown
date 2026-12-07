@@ -25,10 +25,18 @@ public final class TextLayoutExtractor extends PDFTextStripper {
 
     /** Извлекает символы одной страницы без накопления данных других страниц. */
     public List<Glyph> extract(PDDocument document, int page) throws IOException {
+        if (page < 1 || page > document.getNumberOfPages()) return List.of();
+        return extract(document.getPage(page - 1));
+    }
+
+    /** Извлекает символы выбранной страницы, обходя только её содержимое. */
+    public List<Glyph> extract(PDPage page) throws IOException {
         glyphs.clear();
-        setStartPage(page);
-        setEndPage(page);
-        writeText(document, Writer.nullWriter());
+        setStartPage(1);
+        setEndPage(1);
+        try (SinglePageDocument document = new SinglePageDocument(page)) {
+            writeText(document, Writer.nullWriter());
+        }
         return List.copyOf(glyphs);
     }
 

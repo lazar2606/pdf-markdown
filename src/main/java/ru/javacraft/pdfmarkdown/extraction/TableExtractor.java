@@ -1,11 +1,14 @@
 package ru.javacraft.pdfmarkdown.extraction;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import technology.tabula.ObjectExtractor;
 import technology.tabula.Page;
 import technology.tabula.Table;
 import technology.tabula.extractors.SpreadsheetExtractionAlgorithm;
 import ru.javacraft.pdfmarkdown.render.TableRenderer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import static ru.javacraft.pdfmarkdown.model.Layout.*;
@@ -16,12 +19,20 @@ public final class TableExtractor {
 
     /** Извлекает таблицы, оставляя управление временем жизни документа вызывающему коду. */
     public List<TableBlock> extract(PDDocument document, int pageNumber, List<Line> lines, boolean borderless) {
-        // ObjectExtractor.close() закрывает также документ, которым владеет конвертация.
-        Page page = new ObjectExtractor(document).extract(pageNumber);
-        List<TableBlock> result = new ArrayList<>();
-        for (Table table : new SpreadsheetExtractionAlgorithm().extract(page)) addRuledTable(table, result);
-        if (borderless) new BorderlessTableDetector().detect(lines, result);
-        return result;
+        return extract(document.getPage(pageNumber - 1), lines, borderless);
+    }
+
+    /** Ограничивает внутреннее извлечение текста Tabula выбранной страницей. */
+    public List<TableBlock> extract(PDPage source, List<Line> lines, boolean borderless) {
+        try (ObjectExtractor extractor = new ObjectExtractor(new SinglePageDocument(source))) {
+            Page page = extractor.extract(1);
+            List<TableBlock> result = new ArrayList<>();
+            for (Table table : new SpreadsheetExtractionAlgorithm().extract(page)) addRuledTable(table, result);
+            if (borderless) new BorderlessTableDetector().detect(lines, result);
+            return result;
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
     }
 
     /** Преобразует непустую таблицу Tabula и отмечает неоднозначные ячейки. */

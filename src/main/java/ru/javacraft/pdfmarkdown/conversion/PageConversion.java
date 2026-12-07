@@ -1,6 +1,5 @@
 package ru.javacraft.pdfmarkdown.conversion;
 
-import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import ru.javacraft.pdfmarkdown.ConversionOptions;
 import ru.javacraft.pdfmarkdown.ConversionResult.Warning;
@@ -19,7 +18,6 @@ import static ru.javacraft.pdfmarkdown.model.Layout.*;
 
 /** Восстанавливает блоки и предупреждения одной страницы. */
 final class PageConversion {
-    private final PDDocument document;
     private final int number;
     private final PDPage page;
     private final ConversionOptions options;
@@ -36,11 +34,10 @@ final class PageConversion {
     private PageGraphics graphics;
 
     /** Привязывает обработку страницы к ресурсам текущей конвертации. */
-    PageConversion(PDDocument document, int number, ConversionOptions options, DocumentStructure structure,
+    PageConversion(PDPage page, int number, ConversionOptions options, DocumentStructure structure,
                    TextLayoutExtractor extractor, RenderedAssets assets, List<Warning> warnings, OcrProcessor ocr) {
-        this.document = document;
         this.number = number;
-        this.page = document.getPage(number - 1);
+        this.page = page;
         this.options = options;
         this.structure = structure;
         this.extractor = extractor;
@@ -80,7 +77,7 @@ final class PageConversion {
 
     /** Запускает OCR только при отсутствии текстового слоя и включённом переключателе. */
     private List<Glyph> extractGlyphs() throws IOException {
-        List<Glyph> original = extractor.extract(document, number);
+        List<Glyph> original = extractor.extract(page);
         if (!options.ocr().enabled() || original.stream().anyMatch(glyph -> !glyph.text().isBlank())) return original;
         recognizedPage = ocr.recognizePage(number);
         List<Glyph> recognized = recognizedPage.glyphs();
@@ -93,7 +90,7 @@ final class PageConversion {
     /** Сохраняет текст и предупреждение, если анализ таблиц завершился ошибкой. */
     private List<TableBlock> extractTables(List<Line> lines) {
         try {
-            return new TableExtractor().extract(document, number, lines, options.detectBorderlessTables());
+            return new TableExtractor().extract(page, lines, options.detectBorderlessTables());
         } catch (RuntimeException error) {
             warn("TABLE_DETECTION_FAILED", "Таблицы оставлены как текст; добавлен снимок страницы.");
             return List.of();

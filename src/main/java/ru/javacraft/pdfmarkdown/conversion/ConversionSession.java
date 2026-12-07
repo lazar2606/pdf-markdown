@@ -1,6 +1,7 @@
 package ru.javacraft.pdfmarkdown.conversion;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import ru.javacraft.pdfmarkdown.ConversionOptions;
 import ru.javacraft.pdfmarkdown.ConversionResult;
 import ru.javacraft.pdfmarkdown.extraction.LineExtractor;
@@ -56,10 +57,10 @@ public final class ConversionSession {
 
     /** Выполняет первый проход для определения шрифтов, заголовков и колонтитулов. */
     private void analyzeStructure() throws IOException {
-        for (int page = 1; page <= document.getNumberOfPages(); page++) {
+        int number = 0;
+        for (PDPage page : document.getPages()) {
             try {
-                structure.observe(LineExtractor.lines(extractor.extract(document, page)), page,
-                        PageGeometry.height(document.getPage(page - 1)));
+                structure.observe(LineExtractor.lines(extractor.extract(page)), ++number, PageGeometry.height(page));
             } finally { releasePage(); }
         }
         structure.finish();
@@ -69,15 +70,16 @@ public final class ConversionSession {
     private void writeMarkdown(Path markdown) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(markdown, StandardCharsets.UTF_8)) {
             writer.write("<!-- Converted from PDF. Page anchors preserve source references. -->\n\n");
-            for (int number = 1; number <= document.getNumberOfPages(); number++) writePage(writer, markdown, number);
+            int number = 0;
+            for (PDPage page : document.getPages()) writePage(writer, markdown, page, ++number);
             if (!warnings.isEmpty()) writer.write("> Замечания к распознаванию: см. [отчёт конвертации](conversion-report.json).\n");
         }
     }
 
     /** Освобождает ресурсы страницы также при ошибке конвертации или превышении лимита вывода. */
-    private void writePage(BufferedWriter writer, Path markdown, int number) throws IOException {
+    private void writePage(BufferedWriter writer, Path markdown, PDPage source, int number) throws IOException {
         try {
-            PageConversion page = new PageConversion(document, number, options, structure, extractor, assets, warnings, ocr);
+            PageConversion page = new PageConversion(source, number, options, structure, extractor, assets, warnings, ocr);
             writer.write(page.convert());
             tableCount += page.tableCount();
             writer.flush();
