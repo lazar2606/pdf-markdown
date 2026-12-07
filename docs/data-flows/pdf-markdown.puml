@@ -1,0 +1,17 @@
+@startuml
+left to right direction
+skinparam linetype polyline
+title pdf-markdown — локальные входы и выходы
+actor "Пользователь CLI" as User
+file "Исходный PDF" as PDF
+rectangle "pdf-markdown CLI" as CLI
+rectangle "Tesseract OCR" as OCR
+folder "Каталог результата" as Out
+
+User --> CLI : команда и параметры конвертации
+PDF --> CLI : страницы, текстовые слои, изображения
+CLI --> OCR : растровая страница для распознавания
+OCR --> CLI : распознанный текст
+CLI --> Out : document.md, conversion-report.json, assets/
+Out --> User : Markdown и сопутствующие файлы
+@enduml

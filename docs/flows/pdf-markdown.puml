@@ -1,0 +1,18 @@
+@startuml
+title Локальная конвертация PDF в Markdown
+autonumber
+actor "Пользователь CLI" as User
+participant "pdf-markdown" as CLI
+collections "Входной PDF" as PDF
+participant "Локальный Tesseract" as OCR
+collections "Каталог результата" as Out
+
+User -> CLI : convert, входной PDF и каталог вывода
+CLI -> PDF : прочитать страницы, текст, таблицы и изображения
+opt Страница требует OCR и OCR включён
+    CLI -> OCR : передать изображение страницы
+    OCR --> CLI : распознанный текст
+end
+CLI -> Out : записать document.md, conversion-report.json и assets
+CLI --> User : результат выполнения
+@enduml
