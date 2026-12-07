@@ -76,17 +76,22 @@ public final class TesseractOcrEngine implements OcrEngine {
         }
     }
 
-    /** Выполняет распознавание с нативным монитором deadline и прерывания. */
-    private OcrPage recognize(TessBaseAPI api, OcrOptions options, boolean region) throws IOException {
-        try (OcrMonitor monitor = new OcrMonitor(options.timeoutSeconds() * 1000)) {
+    /** Распознаёт страницу и повторно анализирует оглавление с отдельным лимитом времени. */
+    OcrPage recognize(TessBaseAPI api, OcrOptions options, boolean region) throws IOException {
+        recognizePass(api, options.timeoutSeconds());
+        OcrPage result = readWords(api, options, region);
+        if (!region && options.bookLayout() && result.isContents()) {
+            api.SetPageSegMode(6);
+            recognizePass(api, options.timeoutSeconds());
+            return readWords(api, options, false).withContentsHeading(result);
+        }
+        return result;
+    }
+
+    /** Запускает один нативный проход с собственным сроком и сигналом прерывания. */
+    private void recognizePass(TessBaseAPI api, int timeoutSeconds) throws IOException {
+        try (OcrMonitor monitor = new OcrMonitor(timeoutSeconds * 1000)) {
             monitor.verify(api.Recognize(monitor.value()));
-            OcrPage result = readWords(api, options, region);
-            if (!region && options.bookLayout() && result.isContents()) {
-                api.SetPageSegMode(6);
-                monitor.verify(api.Recognize(monitor.value()));
-                result = readWords(api, options, false).withContentsHeading(result);
-            }
-            return result;
         }
     }
 
