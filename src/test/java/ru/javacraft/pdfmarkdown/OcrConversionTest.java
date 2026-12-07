@@ -61,6 +61,15 @@ class OcrConversionTest {
         assertThat(result.warnings()).isEmpty();
     }
 
+    /** Проверяет, что текст за пределами CropBox не мешает запустить OCR видимой области. */
+    @Test void textOutsideCropBoxDoesNotSkipOcr() throws Exception {
+        var converter = new PdfMarkdownConverter((image, options) -> OcrFixtures.words());
+        Path pdf = PdfFixtures.croppedText(temp.resolve("cropped.pdf"), 0, false);
+        var result = converter.convert(pdf, temp.resolve("result"));
+        assertThat(Files.readString(result.markdown())).contains("Hello мир").doesNotContain("Outside crop");
+        assertThat(result.warnings()).extracting(ConversionResult.Warning::code).containsExactly("OCR_APPLIED");
+    }
+
     /** Проверяет сохранение скана при успешном запуске OCR без найденных слов. */
     @Test void emptyRecognitionKeepsThePageImage() throws Exception {
         var converter = new PdfMarkdownConverter((image, options) -> List.of());

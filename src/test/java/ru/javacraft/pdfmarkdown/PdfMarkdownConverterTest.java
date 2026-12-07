@@ -5,6 +5,8 @@ import ru.javacraft.pdfmarkdown.render.TableRenderer;
 import ru.javacraft.pdfmarkdown.ocr.OcrOptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +56,15 @@ class PdfMarkdownConverterTest {
             assertThat(image.getWidth()).isBetween(119, 121);
             assertThat(image.getHeight()).isBetween(199, 201);
         }
+    }
+
+    /** Выводит только видимый текст при смещённом CropBox и любом прямом повороте. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 90, 180, 270})
+    void excludesTextOutsideCropBox(int rotation) throws Exception {
+        Path pdf = PdfFixtures.croppedText(temp.resolve("cropped.pdf"), rotation, true);
+        var result = converter.convert(pdf, temp.resolve("result"));
+        assertThat(Files.readString(result.markdown())).contains("Inside crop").doesNotContain("Outside crop");
     }
 
     /** Проверяет чтение колонок и отделение числовой таблицы от прозы с цифрами. */

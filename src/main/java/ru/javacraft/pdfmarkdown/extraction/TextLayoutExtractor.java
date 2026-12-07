@@ -1,6 +1,8 @@
 package ru.javacraft.pdfmarkdown.extraction;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import java.io.IOException;
@@ -13,6 +15,7 @@ import static ru.javacraft.pdfmarkdown.model.Layout.*;
 /** Извлекает символы вместе с геометрией и начертанием шрифта. */
 public final class TextLayoutExtractor extends PDFTextStripper {
     private final List<Glyph> glyphs = new ArrayList<>();
+    private PDRectangle crop;
 
     /** Включает сортировку текста и подавление дублирующихся символов. */
     public TextLayoutExtractor() throws IOException {
@@ -29,9 +32,27 @@ public final class TextLayoutExtractor extends PDFTextStripper {
         return List.copyOf(glyphs);
     }
 
-    /** Перехватывает текст PDFBox до его преобразования в обычные строки. */
+    /** Запоминает видимую область до чтения текстовых операторов. */
+    @Override protected void startPage(PDPage page) throws IOException {
+        super.startPage(page);
+        crop = page.getCropBox();
+    }
+
+    /** Перехватывает только видимые символы до преобразования в обычные строки. */
     @Override protected void writeString(String ignored, List<TextPosition> positions) {
-        for (TextPosition position : positions) glyphs.add(toGlyph(position));
+        for (TextPosition position : positions) {
+            if (intersectsCrop(position, crop)) glyphs.add(toGlyph(position));
+        }
+    }
+
+    /** Сравнивает координаты PDFBox и размеры CropBox в системе координат текста. */
+    private static boolean intersectsCrop(TextPosition position, PDRectangle crop) {
+        boolean vertical = position.getDir() % 180 != 0;
+        float width = vertical ? crop.getHeight() : crop.getWidth();
+        float height = vertical ? crop.getWidth() : crop.getHeight();
+        float x = position.getXDirAdj(), y = position.getYDirAdj();
+        return x < width && x + position.getWidthDirAdj() > 0
+                && y > 0 && y - position.getHeightDir() < height;
     }
 
     /** Преобразует символ в координаты видимой страницы и признаки шрифта. */

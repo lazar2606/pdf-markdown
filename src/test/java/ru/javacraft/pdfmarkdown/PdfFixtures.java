@@ -108,6 +108,24 @@ final class PdfFixtures {
     /** Создаёт изображение во вложенной форме на повёрнутой обрезанной странице. */
     static Path form(Path pdf) throws Exception { return write(pdf, PdfFixtures::drawForm); }
 
+    /** Рисует текст внутри и вне смещённого CropBox с учётом поворота страницы. */
+    static Path croppedText(Path pdf, int rotation, boolean visibleText) throws Exception {
+        return write(pdf, (document, page, stream) -> {
+            page.setCropBox(new PDRectangle(120, 120, 300, 240));
+            page.setRotation(rotation);
+            if (visibleText) rotatedText(stream, rotation, 240, "Inside crop");
+            rotatedText(stream, rotation, 490, "Outside crop");
+        });
+    }
+
+    /** Рисует строку, которая остаётся горизонтальной при показе повёрнутой страницы. */
+    private static void rotatedText(PDPageContentStream stream, int rotation, float y, String value) throws Exception {
+        stream.saveGraphicsState();
+        stream.transform(Matrix.getRotateInstance(Math.toRadians(rotation), 250, y));
+        text(stream, PDType1Font.HELVETICA, 12, 0, 0, value);
+        stream.restoreGraphicsState();
+    }
+
     /** Применяет CropBox, поворот и смещение вложенного изображения. */
     private static void drawForm(PDDocument document, PDPage page, PDPageContentStream stream) throws Exception {
         page.setMediaBox(new PDRectangle(400, 400));
