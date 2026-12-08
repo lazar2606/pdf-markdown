@@ -60,9 +60,9 @@ public final class TableRenderer {
 
     /** Дополняет неполную строку пустыми ячейками до общей ширины таблицы. */
     private static void appendRow(StringBuilder output, List<String> row, int columns, UnaryOperator<String> cell) {
-        output.append("| ");
+        output.append('|');
         for (int column = 0; column < columns; column++) {
-            output.append(column < row.size() ? cell.apply(row.get(column)) : "").append(" | ");
+            output.append(' ').append(column < row.size() ? cell.apply(row.get(column)) : "").append(" |");
         }
         output.append('\n');
     }

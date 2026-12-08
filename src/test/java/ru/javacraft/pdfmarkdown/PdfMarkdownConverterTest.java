@@ -38,6 +38,21 @@ class PdfMarkdownConverterTest {
         assertThat(Markdown.safeUri("javascript:alert(1)")).isNull();
     }
 
+    /** Завершает каждую строку разделителем и сохраняет настоящую пустую последнюю ячейку. */
+    @Test void formatsFourColumnTablesWithoutTrailingWhitespace() {
+        var rows = List.of(List.of("Field", "Description", "Check", "Format"),
+                List.of("Quantity", "Nominal amount", "mfr", "Decimal"),
+                List.of("Other field", "Optional value", "mfr", ""));
+        String expected = """
+                | Field | Description | Check | Format |
+                | --- | --- | --- | --- |
+                | Quantity | Nominal amount | mfr | Decimal |
+                | Other field | Optional value | mfr |  |
+                """.stripTrailing();
+        assertThat(TableRenderer.render(rows)).isEqualTo(expected);
+        assertThat(TableRenderer.renderFormatted(rows)).isEqualTo(expected);
+    }
+
     /** Проверяет резервное сохранение скана и векторной графики снимками страниц. */
     @Test void usesPageImageForScansAndPreservesVectors() throws Exception {
         var options = ConversionOptions.defaults().withOcr(OcrOptions.defaults().withEnabled(false));
