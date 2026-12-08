@@ -14,6 +14,7 @@ public final class DocumentRenderer {
     private Line previous;
     private boolean previousList;
     private float listOrigin;
+    private float listTextOrigin;
 
     /** Создаёт независимый форматировщик страницы с общими правилами документа. */
     public DocumentRenderer(DocumentStructure structure, List<Link> links) {
@@ -65,12 +66,24 @@ public final class DocumentRenderer {
         paragraph.flush();
         paragraph.setCode(false);
         if (!previousList) listOrigin = line.box().left();
+        listTextOrigin = listContentOrigin(line);
         int indent = Math.min(8, Math.max(0, Math.round((line.box().left() - listOrigin) / 18))) * 4;
         String value = InlineRenderer.render(line, links, true)
+                .replaceFirst("^(\\*{1,3})(\\d{1,4}[.)])\\1\\s+", "$2 ")
                 .replaceFirst("^[•●▪◦‣*+\\-]\\s+", "- ").replaceFirst("^(\\d+)\\)\\s+", "$1. ");
         paragraph.startList(" ".repeat(indent) + value);
         previousList = true;
         previous = line;
+    }
+
+    /** Запоминает отступ текста пункта, который может отличаться от отступа его номера. */
+    private float listContentOrigin(Line line) {
+        int marker = line.text().indexOf(' ');
+        for (Glyph glyph : line.glyphs()) {
+            if (marker <= 0 && !glyph.text().isBlank()) return glyph.box().left();
+            marker -= glyph.text().length();
+        }
+        return line.box().left();
     }
 
     /** Объединяет строку с предыдущим абзацем либо начинает новый абзац. */
@@ -86,10 +99,11 @@ public final class DocumentRenderer {
 
     /** Сравнивает интервалы, отступы и шрифты соседних строк абзаца. */
     private boolean continuesParagraph(Line line) {
-        return previous != null && line.box().top() >= previous.box().top()
-                && line.box().top() - previous.box().bottom() <= Math.max(5, line.size() * .65f)
-                && Math.abs(line.box().left() - previous.box().left()) < line.size() * 2
-                && Math.abs(line.size() - previous.size()) < 1.5;
+        if (previous == null || Math.abs(line.size() - previous.size()) >= 1.5) return false;
+        boolean atListText = previousList && Math.abs(line.box().left() - listTextOrigin) < line.size() * 2;
+        return line.box().top() >= previous.box().top()
+                && line.box().top() - previous.box().bottom() <= Math.max(5, line.size() * (atListText ? .95f : .65f))
+                && (atListText || Math.abs(line.box().left() - previous.box().left()) < line.size() * 2);
     }
 
     /** Разрывает связь строк после заголовка или самостоятельного блока. */

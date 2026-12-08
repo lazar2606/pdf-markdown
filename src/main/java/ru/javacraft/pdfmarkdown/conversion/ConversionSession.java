@@ -60,7 +60,7 @@ public final class ConversionSession {
         int number = 0;
         for (PDPage page : document.getPages()) {
             try {
-                structure.observe(LineExtractor.lines(extractor.extract(page)), ++number, PageGeometry.height(page));
+                structure.observe(LineExtractor.textLines(extractor.extract(page)), ++number, PageGeometry.height(page));
             } finally { releasePage(); }
         }
         structure.finish();
@@ -79,7 +79,7 @@ public final class ConversionSession {
     /** Освобождает ресурсы страницы также при ошибке конвертации или превышении лимита вывода. */
     private void writePage(BufferedWriter writer, Path markdown, PDPage source, int number) throws IOException {
         try {
-            PageConversion page = new PageConversion(source, number, options, structure, extractor, assets, warnings, ocr);
+            PageConversion page = new PageConversion(document, source, number, options, structure, extractor, assets, warnings, ocr);
             writer.write(page.convert());
             tableCount += page.tableCount();
             writer.flush();

@@ -12,8 +12,8 @@ final class BorderlessTableDetector {
     BorderlessTableDetector() { }
 
     /** Дополняет найденные таблицы, не затрагивая текст внутри уже известных рамок. */
-    void detect(List<Line> lines, List<TableBlock> tables) {
-        List<List<Line>> rows = rows(available(lines, tables));
+    void detect(List<Line> lines, List<TableBlock> tables, List<Box> unconfirmed, List<Link> links) {
+        List<List<Line>> rows = rows(available(lines, tables, unconfirmed));
         for (int start = 0; start < rows.size();) {
             List<Line> first = rows.get(start);
             if (first.size() < 2 || first.size() > 12) {
@@ -23,15 +23,16 @@ final class BorderlessTableDetector {
             int end = endOfTable(rows, start);
             List<List<Line>> candidate = rows.subList(start, end);
             if (isTabular(candidate)) {
-                tables.add(toTable(candidate));
+                tables.add(toTable(candidate, links));
                 start = end;
             } else start++;
         }
     }
 
     /** Исключает текст известных таблиц и сортирует остальные сегменты по строкам. */
-    private List<Line> available(List<Line> lines, List<TableBlock> tables) {
+    private List<Line> available(List<Line> lines, List<TableBlock> tables, List<Box> unconfirmed) {
         return lines.stream().filter(line -> tables.stream().noneMatch(table -> table.box().intersects(line.box())))
+                .filter(line -> unconfirmed.stream().noneMatch(box -> box.intersects(line.box())))
                 .sorted(Comparator.comparingDouble((Line line) -> line.box().bottom())
                         .thenComparingDouble(line -> line.box().left())).toList();
     }
@@ -69,19 +70,35 @@ final class BorderlessTableDetector {
     /** Отбрасывает короткие последовательности и обычные текстовые колонки. */
     private boolean isTabular(List<List<Line>> rows) {
         boolean shortCells = rows.stream().flatMap(List::stream).allMatch(line -> line.text().length() <= 80);
-        long numericCells = rows.stream().flatMap(List::stream)
-                .filter(line -> line.text().matches("[$€£₽]?[-+]?\\d[\\d\\s.,:/%$€£₽-]*")).count();
-        return rows.size() >= 3 && shortCells && numericCells >= rows.size() - 1;
+        long numericCells = rows.stream().flatMap(List::stream).filter(line -> numeric(line.text())).count();
+        return rows.size() >= 3 && shortCells && numericCells >= rows.size() - 1 && !numberedList(rows);
     }
 
+    /** Отличает последовательные маркеры пунктов от первой числовой колонки. */
+    private boolean numberedList(List<List<Line>> rows) {
+        if (rows.get(0).size() != 2) return false;
+        int previous = -1;
+        for (List<Line> row : rows) {
+            String marker = row.get(0).text();
+            if (!LineExtractor.isNumberedMarker(marker) || numeric(row.get(1).text())) return false;
+            int current = Integer.parseInt(marker.substring(0, marker.length() - 1));
+            if (previous != -1 && current != previous + 1) return false;
+            previous = current;
+        }
+        return true;
+    }
+
+    /** Проверяет числовое содержимое ячейки. */
+    private boolean numeric(String text) { return text.matches("[$€£₽]?[-+]?\\d[\\d\\s.,:/%$€£₽-]*"); }
+
     /** Объединяет геометрию ячеек и формирует Markdown найденной таблицы. */
-    private TableBlock toTable(List<List<Line>> rows) {
+    private TableBlock toTable(List<List<Line>> rows, List<Link> links) {
         Box bounds = rows.get(0).get(0).box();
         List<List<String>> values = new ArrayList<>();
         for (List<Line> row : rows) {
             for (Line cell : row) bounds = bounds.union(cell.box());
-            values.add(row.stream().map(Line::text).toList());
+            values.add(row.stream().map(line -> TableRenderer.cell(List.of(line), links)).toList());
         }
-        return new TableBlock(bounds, TableRenderer.render(values), false);
+        return new TableBlock(bounds, TableRenderer.renderFormatted(values), false);
     }
 }

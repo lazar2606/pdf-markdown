@@ -3,17 +3,39 @@ package ru.javacraft.pdfmarkdown.extraction;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 import static ru.javacraft.pdfmarkdown.model.Layout.*;
 
 /** Собирает символы в строки, разделяя колонки по широким промежуткам. */
 public final class LineExtractor {
+    private static final Pattern LIST_MARKER = Pattern.compile("(?:[•●▪◦‣*+\\-]|\\d{1,4}[.)])");
     /** Запрещает создание экземпляров алгоритма сборки строк. */
     private LineExtractor() { }
 
     /** Возвращает строки с отдельными сегментами по разные стороны колонок. */
     public static List<Line> lines(List<Glyph> glyphs) {
+        return lines(glyphs, false);
+    }
+
+    /** Соединяет отдельный маркер списка с началом того же пункта на одной базовой линии. */
+    public static List<Line> textLines(List<Glyph> glyphs) {
+        return lines(glyphs, true);
+    }
+
+    /** Сохраняет переносы внутри ячейки, включая выровненные по ширине строки. */
+    static List<Line> cellLines(List<Glyph> glyphs) {
         List<Line> result = new ArrayList<>();
-        for (List<Glyph> row : rows(glyphs)) splitRow(row, result);
+        for (List<Glyph> row : rows(glyphs)) {
+            row.sort(Comparator.comparingDouble(glyph -> glyph.box().left()));
+            addLine(result, row);
+        }
+        return result;
+    }
+
+    /** Применяет правила разбивки строк для выбранного этапа анализа. */
+    private static List<Line> lines(List<Glyph> glyphs, boolean joinListMarker) {
+        List<Line> result = new ArrayList<>();
+        for (List<Glyph> row : rows(glyphs)) splitRow(row, result, joinListMarker);
         return result;
     }
 
@@ -34,12 +56,13 @@ public final class LineExtractor {
     }
 
     /** Разбивает одну базовую линию по широким межколоночным промежуткам. */
-    private static void splitRow(List<Glyph> row, List<Line> result) {
+    private static void splitRow(List<Glyph> row, List<Line> result, boolean joinListMarker) {
         row.sort(Comparator.comparingDouble(g -> g.box().left()));
         List<Glyph> segment = new ArrayList<>();
         Glyph previous = null;
         for (Glyph glyph : row) {
-            if (previous != null && glyph.box().left() - previous.box().right() > Math.max(18, glyph.space() * 4)) {
+            boolean gap = previous != null && glyph.box().left() - previous.box().right() > Math.max(18, glyph.space() * 4);
+            if (gap && !(joinListMarker && LIST_MARKER.matcher(plainText(segment).strip()).matches())) {
                 addLine(result, segment);
                 segment = new ArrayList<>();
             }
@@ -48,6 +71,9 @@ public final class LineExtractor {
         }
         addLine(result, segment);
     }
+
+    /** Проверяет отдельно стоящий номер с точкой или скобкой. */
+    static boolean isNumberedMarker(String value) { return value.matches("\\d{1,4}[.)]"); }
 
     /** Добавляет непустой сегмент с общими геометрическими и шрифтовыми признаками. */
     private static void addLine(List<Line> result, List<Glyph> glyphs) {

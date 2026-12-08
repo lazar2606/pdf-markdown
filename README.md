@@ -24,6 +24,8 @@ directory together to keep those links working.
 
 Open `document.md` in Obsidian's reading view. HTML anchors of the form `page-N` and
 comments preserve references to the original pages without visible page breaks.
+Internal PDF links to pages, including links in the table of contents, point to
+these anchors. Supported external links also work inside table cells.
 
 Extraction considers block positions, font size and style, bookmarks, line spacing,
 table separators, and columns. With at least three pages, headers and footers in the
@@ -344,11 +346,13 @@ PDFs usually store drawing instructions. Heading levels, paragraphs, lists, and
 column order are reconstructed heuristically, so accuracy varies with the source
 layout.
 
-- Tabula extracts ruled tables. The borderless detector requires stable columns
-  and numerical evidence across at least three rows. GFM treats the first row as
+- The converter uses Tabula's grid detection on visible borders and assigns each
+  PDF character to one cell. Incomplete grids are preserved as text with a page
+  preview. The borderless detector looks for stable columns and numerical evidence
+  across at least three rows and skips numbered lists. GFM treats the first row as
   the header. Merged cells, nested tables, repeated headers, and multipage tables
-  may require editing. Empty or potentially merged cells can trigger
-  `TABLE_LAYOUT_REVIEW` and a link to the source preview.
+  may require editing. Ambiguous layouts can trigger `TABLE_LAYOUT_REVIEW` and a
+  link to the source preview.
 - Scans without a text layer use OCR by default. When OCR is disabled or produces no
   usable text, the output includes a full-page PNG with `NO_TEXT_LAYER`. OCR
   accuracy depends on scan resolution, orientation, contrast, and active languages.
@@ -357,7 +361,7 @@ layout.
   `PAGE_PREVIEW` link. Corrupt font encodings can leave some characters unreadable.
 - The output focuses on text, tables, and visible illustrations. Exact colors,
   fonts, and element sizes, HTML row and column spans, interactive forms,
-  attachments, and internal PDF navigation are outside that scope. Code is exported
+  and attachments are outside that scope. Code is exported
   in blocks without language detection. Tiled images can produce several files.
 
 The conversion report includes counts of pages, tables, and images, plus warnings

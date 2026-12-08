@@ -17,6 +17,11 @@ public final class Layout {
         }
         /** Проверяет полное включение другой области. */
         public boolean contains(Box b) { return contains(b.left, b.top) && contains(b.right, b.bottom); }
+        /** Проверяет центр символа по точной границе, не захватывая соседний текст. */
+        public boolean containsCenter(Box b) {
+            float x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
+            return x >= left && x <= right && y >= top && y <= bottom;
+        }
         /** Проверяет пересечение областей с ненулевой площадью. */
         public boolean intersects(Box b) {
             return right > b.left && b.right > left && bottom > b.top && b.bottom > top;

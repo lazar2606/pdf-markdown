@@ -1,5 +1,6 @@
 package ru.javacraft.pdfmarkdown.conversion;
 
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import ru.javacraft.pdfmarkdown.ConversionOptions;
 import ru.javacraft.pdfmarkdown.ConversionResult.Warning;
@@ -18,6 +19,7 @@ import static ru.javacraft.pdfmarkdown.model.Layout.*;
 
 /** Восстанавливает блоки и предупреждения одной страницы. */
 final class PageConversion {
+    private final PDDocument document;
     private final int number;
     private final PDPage page;
     private final ConversionOptions options;
@@ -27,6 +29,7 @@ final class PageConversion {
     private final List<Warning> warnings;
     private final OcrProcessor ocr;
     private boolean ocrApplied;
+    private boolean unconfirmedGrid;
     private OcrPage recognizedPage;
     private final List<Block> blocks = new ArrayList<>();
     private final Map<Box, Line> lineByBox = new HashMap<>();
@@ -34,8 +37,9 @@ final class PageConversion {
     private PageGraphics graphics;
 
     /** Привязывает обработку страницы к ресурсам текущей конвертации. */
-    PageConversion(PDPage page, int number, ConversionOptions options, DocumentStructure structure,
+    PageConversion(PDDocument document, PDPage page, int number, ConversionOptions options, DocumentStructure structure,
                    TextLayoutExtractor extractor, RenderedAssets assets, List<Warning> warnings, OcrProcessor ocr) {
+        this.document = document;
         this.number = number;
         this.page = page;
         this.options = options;
@@ -50,15 +54,16 @@ final class PageConversion {
     String convert() throws IOException {
         List<Glyph> glyphs = extractGlyphs();
         List<Line> lines = LineExtractor.lines(glyphs);
-        tables = extractTables(lines);
-        if (ocrApplied && (!recognizedPage.paragraphs().isEmpty() || !recognizedPage.tables().isEmpty())) return structuredMarkdown();
         graphics = new PageGraphics(page);
         graphics.processPage(page);
-        addText(lines);
+        List<Link> links = LinkExtractor.links(document, page);
+        tables = extractTables(lines, links);
+        if (ocrApplied && (!recognizedPage.paragraphs().isEmpty() || !recognizedPage.tables().isEmpty())) return structuredMarkdown();
+        addText(glyphs);
         addTables();
         boolean hasText = glyphs.stream().anyMatch(glyph -> !glyph.text().isBlank());
         addImages(hasText);
-        String markdown = new DocumentRenderer(structure, LinkExtractor.links(page), !ocrApplied).render(blocks, lineByBox);
+        String markdown = new DocumentRenderer(structure, links, !ocrApplied).render(blocks, lineByBox);
         return pageHeader() + markdown + preview(hasText);
     }
 
@@ -93,9 +98,11 @@ final class PageConversion {
     }
 
     /** Сохраняет текст и предупреждение, если анализ таблиц завершился ошибкой. */
-    private List<TableBlock> extractTables(List<Line> lines) {
+    private List<TableBlock> extractTables(List<Line> lines, List<Link> links) {
         try {
-            return new TableExtractor().extract(page, lines, options.detectBorderlessTables());
+            TableExtractor.Result result = new TableExtractor().extract(graphics, lines, links, options.detectBorderlessTables());
+            unconfirmedGrid = result.unconfirmedGrid();
+            return result.tables();
         } catch (RuntimeException error) {
             warn("TABLE_DETECTION_FAILED", "Таблицы оставлены как текст; добавлен снимок страницы.");
             return List.of();
@@ -103,21 +110,18 @@ final class PageConversion {
     }
 
     /** Добавляет текст вне колонтитулов и ячеек уже извлечённых таблиц. */
-    private void addText(List<Line> lines) {
-        for (Line line : lines) {
+    private void addText(List<Glyph> glyphs) {
+        List<Glyph> outside = glyphs.stream().filter(this::outsideTables).toList();
+        for (Line line : LineExtractor.textLines(outside)) {
             if (options.removeRepeatedMargins() && structure.isRepeatedMargin(line, PageGeometry.height(page))) continue;
-            List<Glyph> outside = line.glyphs().stream().filter(this::outsideTables).toList();
-            for (Line remaining : LineExtractor.lines(outside)) {
-                blocks.add(new Block(remaining.box(), "", Kind.LINE));
-                lineByBox.put(remaining.box(), remaining);
-            }
+            blocks.add(new Block(line.box(), "", Kind.LINE));
+            lineByBox.put(line.box(), line);
         }
     }
 
     /** Проверяет центр символа, чтобы не потерять текст рядом с границей таблицы. */
     private boolean outsideTables(Glyph glyph) {
-        return tables.stream().noneMatch(table -> table.box().contains((glyph.box().left() + glyph.box().right()) / 2,
-                (glyph.box().top() + glyph.box().bottom()) / 2));
+        return tables.stream().noneMatch(table -> table.box().containsCenter(glyph.box()));
     }
 
     /** Добавляет готовые таблицы и предупреждает о неоднозначной структуре ячеек. */
@@ -128,7 +132,7 @@ final class PageConversion {
 
     /** Отмечает таблицы, которым нужна сверка с исходной страницей. */
     private void warnAboutTables() {
-        if (tables.stream().anyMatch(TableBlock::needsReview)) {
+        if (unconfirmedGrid || tables.stream().anyMatch(TableBlock::needsReview)) {
             warn("TABLE_LAYOUT_REVIEW", "Проверьте структуру и значения таблицы по снимку страницы.");
         }
     }
@@ -159,7 +163,7 @@ final class PageConversion {
     private String preview(boolean hasText) throws IOException {
         if (ocrApplied) return "[Исходный скан страницы " + number + "](" + assets.page(number) + ")\n\n";
         boolean tableFailure = warnings.stream().anyMatch(w -> w.page() == number && w.code().equals("TABLE_DETECTION_FAILED"));
-        boolean review = tables.stream().anyMatch(TableBlock::needsReview);
+        boolean review = unconfirmedGrid || tables.stream().anyMatch(TableBlock::needsReview);
         if (!hasText || !(hasVectors() || tableFailure || review)) return "";
         String file = assets.page(number);
         warn("PAGE_PREVIEW", "Векторная графика или сложная компоновка сохранена отдельным снимком страницы.");

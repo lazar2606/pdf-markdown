@@ -2,11 +2,10 @@ package ru.javacraft.pdfmarkdown.extraction;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
-import technology.tabula.ObjectExtractor;
-import technology.tabula.Page;
-import technology.tabula.Table;
+import technology.tabula.Cell;
+import technology.tabula.Rectangle;
+import technology.tabula.Ruling;
 import technology.tabula.extractors.SpreadsheetExtractionAlgorithm;
-import ru.javacraft.pdfmarkdown.render.TableRenderer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
@@ -24,25 +23,59 @@ public final class TableExtractor {
 
     /** Ограничивает внутреннее извлечение текста Tabula выбранной страницей. */
     public List<TableBlock> extract(PDPage source, List<Line> lines, boolean borderless) {
-        try (ObjectExtractor extractor = new ObjectExtractor(new SinglePageDocument(source))) {
-            Page page = extractor.extract(1);
-            List<TableBlock> result = new ArrayList<>();
-            for (Table table : new SpreadsheetExtractionAlgorithm().extract(page)) addRuledTable(table, result);
-            if (borderless) new BorderlessTableDetector().detect(lines, result);
-            return result;
+        try {
+            PageGraphics graphics = new PageGraphics(source);
+            graphics.processPage(source);
+            return extract(graphics, lines, List.of(), borderless).tables();
         } catch (IOException error) {
             throw new UncheckedIOException(error);
         }
     }
 
-    /** Преобразует непустую таблицу Tabula и отмечает неоднозначные ячейки. */
-    private void addRuledTable(Table table, List<TableBlock> result) {
-        if (table.getRowCount() < 2 || table.getColCount() < 2) return;
-        List<List<String>> rows = table.getRows().stream()
-                .map(row -> row.stream().map(cell -> cell.getText()).toList()).toList();
-        if (rows.stream().flatMap(List::stream).allMatch(String::isBlank)) return;
-        boolean review = rows.stream().anyMatch(row -> row.size() != table.getColCount() || row.stream().anyMatch(String::isBlank));
-        Box box = new Box(table.getLeft(), table.getTop(), table.getRight(), table.getBottom());
-        result.add(new TableBlock(box, TableRenderer.render(rows), review));
+    /** Использует границы таблиц из графики и символы из общего текстового слоя. */
+    public Result extract(PageGraphics graphics, List<Line> lines, List<Link> links, boolean borderless) {
+        List<Cell> cells = cells(graphics.rulings());
+        List<Box> areas = SpreadsheetExtractionAlgorithm.findSpreadsheetsFromCells(cells).stream()
+                .map(TableExtractor::box).toList();
+        List<Box> boxes = cells.stream().map(TableExtractor::box).toList();
+        List<Glyph> glyphs = lines.stream().flatMap(line -> line.glyphs().stream()).toList();
+        List<TableBlock> result = new ArrayList<>();
+        List<Box> unconfirmed = new ArrayList<>();
+        for (Box area : areas) addRuledTable(area, areas, boxes, glyphs, links, result, unconfirmed);
+        if (borderless) new BorderlessTableDetector().detect(lines, result, unconfirmed, links);
+        return new Result(List.copyOf(result), !unconfirmed.isEmpty());
     }
+
+    /** Ищет замкнутые ячейки с помощью геометрии Tabula. */
+    private List<Cell> cells(List<Ruling> rulings) {
+        List<Ruling> horizontal = new ArrayList<>(), vertical = new ArrayList<>();
+        for (Ruling ruling : rulings) {
+            if (ruling.horizontal()) horizontal.add(ruling);
+            else if (ruling.vertical()) vertical.add(ruling);
+        }
+        return SpreadsheetExtractionAlgorithm.findCells(Ruling.collapseOrientedRulings(horizontal),
+                Ruling.collapseOrientedRulings(vertical));
+    }
+
+    /** Сохраняет спорную область текстом и не даёт второму детектору её повторно захватить. */
+    private void addRuledTable(Box area, List<Box> areas, List<Box> cells, List<Glyph> glyphs, List<Link> links,
+                               List<TableBlock> result, List<Box> unconfirmed) {
+        List<Box> within = cells.stream().filter(area::intersects).toList();
+        if (within.size() < 2 || glyphs.stream().noneMatch(glyph -> area.containsCenter(glyph.box()))) return;
+        RuledGrid grid = RuledGrid.from(within);
+        if (grid == null || areas.stream().anyMatch(other -> other != area && other.intersects(area))) {
+            unconfirmed.add(area);
+            return;
+        }
+        grid.addGlyphs(glyphs);
+        TableBlock table = grid.render(links);
+        if (table != null) result.add(table);
+    }
+
+    /** Переводит прямоугольник Tabula в координаты общего конвейера. */
+    private static Box box(Rectangle rectangle) {
+        return new Box(rectangle.getLeft(), rectangle.getTop(), rectangle.getRight(), rectangle.getBottom());
+    }
+
+    public record Result(List<TableBlock> tables, boolean unconfirmedGrid) { }
 }

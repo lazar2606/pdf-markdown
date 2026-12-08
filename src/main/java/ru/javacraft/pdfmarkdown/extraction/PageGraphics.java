@@ -6,6 +6,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.util.Matrix;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImage;
+import technology.tabula.Ruling;
 
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
@@ -21,6 +22,8 @@ public final class PageGraphics extends PDFGraphicsStreamEngine {
     private final List<Box> images = new ArrayList<>();
     private final List<Box> paths = new ArrayList<>();
     private final GeneralPath path = new GeneralPath();
+    private final List<Box> rectangles = new ArrayList<>();
+    private final PageRulings rulings = new PageRulings();
     private boolean rectangleOnly;
     private double scanArea;
     private double scanResolution;
@@ -50,6 +53,9 @@ public final class PageGraphics extends PDFGraphicsStreamEngine {
 
     /** Возвращает области значимых векторных контуров. */
     public List<Box> paths() { return List.copyOf(paths); }
+
+    /** Возвращает прямые границы, пригодные для восстановления сетки таблицы. */
+    List<Ruling> rulings() { return rulings.values(); }
 
     /** Учитывает матрицу текущего изображения, включая вложенные формы. */
     @Override public void drawImage(PDImage image) throws IOException {
@@ -82,7 +88,7 @@ public final class PageGraphics extends PDFGraphicsStreamEngine {
     }
 
     /** Сохраняет нарисованный контур, исключая заливку фона всей страницы. */
-    private void painted(boolean filled) {
+    private void painted(boolean filled, boolean stroked) {
         Rectangle2D b = path.getBounds2D();
         PDRectangle crop = getPage().getCropBox();
         boolean background = filled && rectangleOnly && b.getMinX() <= crop.getLowerLeftX()
@@ -92,12 +98,18 @@ public final class PageGraphics extends PDFGraphicsStreamEngine {
             paths.add(displayBox(getPage(), (float) b.getMinX(), (float) b.getMinY(),
                     (float) b.getMaxX(), (float) b.getMaxY()));
         }
-        path.reset();
-        rectangleOnly = false;
+        if (stroked) rulings.stroked(getPage(), path);
+        else if (filled) rectangles.forEach(rulings::filled);
+        endPath();
     }
     /** Добавляет прямоугольник в текущий контур и отмечает возможную заливку фона. */
     @Override public void appendRectangle(Point2D a, Point2D b, Point2D c, Point2D d) {
         rectangleOnly = path.getCurrentPoint() == null;
+        if (a.getX() == b.getX() && b.getY() == c.getY() && c.getX() == d.getX() && d.getY() == a.getY()
+                || a.getY() == b.getY() && b.getX() == c.getX() && c.getY() == d.getY() && d.getX() == a.getX()) {
+            rectangles.add(displayBox(getPage(), (float) Math.min(a.getX(), c.getX()), (float) Math.min(a.getY(), c.getY()),
+                    (float) Math.max(a.getX(), c.getX()), (float) Math.max(a.getY(), c.getY())));
+        }
         path.moveTo(a.getX(), a.getY());
         path.lineTo(b.getX(), b.getY());
         path.lineTo(c.getX(), c.getY());
@@ -126,14 +138,15 @@ public final class PageGraphics extends PDFGraphicsStreamEngine {
     /** Сбрасывает контур, который не был нарисован. */
     @Override public void endPath() {
         path.reset();
+        rectangles.clear();
         rectangleOnly = false;
     }
     /** Учитывает контур, нарисованный обводкой. */
-    @Override public void strokePath() { painted(false); }
+    @Override public void strokePath() { painted(false, true); }
     /** Учитывает контур, нарисованный заливкой. */
-    @Override public void fillPath(int windingRule) { painted(true); }
+    @Override public void fillPath(int windingRule) { painted(true, false); }
     /** Учитывает контур, нарисованный одновременно заливкой и обводкой. */
-    @Override public void fillAndStrokePath(int windingRule) { painted(true); }
+    @Override public void fillAndStrokePath(int windingRule) { painted(true, true); }
     /** Оставляет применение отсечения рендереру, экспортирующему видимые пиксели. */
     @Override public void clip(int windingRule) { /* Renderer applies clipping when exporting visible pixels. */ }
     /** Отмечает страницу с градиентной заливкой для сохранения её снимка. */
