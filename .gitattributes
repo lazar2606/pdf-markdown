@@ -1,2 +1,3 @@
 *.pdf binary
 *.traineddata binary
+*.sh text eol=lf

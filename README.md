@@ -243,6 +243,20 @@ includes the language models. If you assemble the classpath manually, add the
 transitive dependencies as well. The executable JAR includes all CLI dependencies
 and native binaries.
 
+### Change the base package
+
+Run the script from Git Bash to use your own base package.
+
+```bash
+bash scripts/change-package.sh com.example
+mvn clean verify
+```
+
+The script reads the current base package from `pom.xml`. The example sets the
+Maven `groupId` to `com.example` and moves the Java sources and tests to
+`com.example.pdfmarkdown`. It also updates imports, the CLI entry point, and
+examples in both READMEs. The Maven artifact ID stays `pdf-markdown`.
+
 ## Code structure
 
 The internal packages live under `ru.javacraft.pdfmarkdown`.
