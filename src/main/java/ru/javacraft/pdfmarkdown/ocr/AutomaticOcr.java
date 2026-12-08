@@ -21,12 +21,13 @@ final class AutomaticOcr {
     /** Для шумных разрозненных блоков выбирает поиск слов, для чистой страницы — анализ структуры. */
     static OcrOptions select(Path image, OcrOptions requested, int dpi) throws IOException {
         boolean noisy = ScanNoise.detected(image);
-        return new OcrOptions(true, "rus+eng", requested.timeoutSeconds(), dpi, noisy ? 11 : 3, noisy, !noisy);
+        return new OcrOptions(true, requested.languages(), requested.timeoutSeconds(), dpi,
+                noisy ? 11 : 3, noisy, !noisy, false, requested.tessdataDirectory());
     }
 
     /** Повторяет шумный преимущественно английский скан одной моделью, уменьшая подмены букв кириллицей. */
     static boolean englishRetry(OcrPage page, OcrOptions selected) {
-        if (!selected.denoise()) return false;
+        if (!selected.denoise() || !(selected.languages().equals("rus+eng") || selected.languages().equals("eng+rus"))) return false;
         String text = String.join("", page.glyphs().stream().map(word -> word.text()).toList());
         long latin = text.codePoints().filter(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN).count();
         long cyrillic = text.codePoints().filter(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.CYRILLIC).count();

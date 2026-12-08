@@ -15,7 +15,8 @@ final class PageOrientation {
     /** Меняет только загруженную страницу, не перезаписывая исходный PDF. */
     static int correct(PDDocument document, int number, Path image, ConversionOptions options,
                        int dpi, OcrEngine engine) throws IOException {
-        OcrOptions probe = new OcrOptions(true, options.ocr().languages(), options.ocr().timeoutSeconds(), dpi, 3, false);
+        OcrOptions probe = new OcrOptions(true, options.ocr().languages(), options.ocr().timeoutSeconds(),
+                dpi, 3, false, false, false, options.ocr().tessdataDirectory());
         if (!engine.isSideways(image, probe)) return 0;
         PDPage page = document.getPage(number - 1);
         int original = page.getRotation();

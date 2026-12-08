@@ -72,7 +72,7 @@ public final class OcrProcessor {
         OcrPage result = engine.recognizePage(image, selected);
         if (options.ocr().automatic() && AutomaticOcr.englishRetry(result, selected)) {
             OcrOptions english = new OcrOptions(true, "eng", selected.timeoutSeconds(), dpi,
-                    selected.pageSegMode(), selected.denoise(), selected.bookLayout());
+                    selected.pageSegMode(), selected.denoise(), selected.bookLayout(), false, selected.tessdataDirectory());
             OcrPage retry = engine.recognizePage(image, english);
             if (!retry.lowConfidence() && !retry.glyphs().isEmpty()) {
                 selected = english;

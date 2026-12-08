@@ -17,10 +17,11 @@ final class GridRecognizer {
     private final OcrEngine engine;
     private final OcrOptions options;
 
-    /** Использует тот же встроенный движок и поставляемые языки, что и остальная страница. */
+    /** Использует тот же движок и модели, что и остальная страница. */
     GridRecognizer(OcrEngine engine, OcrOptions requested) {
         this.engine = engine;
-        options = new OcrOptions(true, requested.languages(), requested.timeoutSeconds(), requested.dpi(), 6, requested.denoise());
+        options = new OcrOptions(true, requested.languages(), requested.timeoutSeconds(), requested.dpi(),
+                6, requested.denoise(), false, false, requested.tessdataDirectory());
     }
 
     /** Возвращает только достоверную таблицу; неподтверждённая область остаётся исходному OCR. */

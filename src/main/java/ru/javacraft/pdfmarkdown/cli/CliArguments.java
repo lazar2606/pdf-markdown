@@ -9,7 +9,7 @@ import java.util.Set;
 
 record CliArguments(Path input, Path output, ConversionOptions options) {
     private static final Set<String> FLAGS = Set.of("--ocr", "--ocr-language", "--ocr-timeout", "--ocr-dpi",
-            "--ocr-psm", "--ocr-denoise", "--ocr-book", "--max-pages");
+            "--ocr-psm", "--ocr-denoise", "--ocr-book", "--ocr-tessdata", "--max-pages");
 
     /** Проверяет команду и разбирает необязательные ограничения и OCR-флаги после путей файлов. */
     static CliArguments parse(String[] args) {
@@ -45,7 +45,15 @@ record CliArguments(Path input, Path output, ConversionOptions options) {
                 Integer.parseInt(flags.getOrDefault("--ocr-timeout", Integer.toString(defaults.timeoutSeconds()))),
                 Integer.parseInt(flags.getOrDefault("--ocr-dpi", Integer.toString(defaults.dpi()))),
                 Integer.parseInt(flags.getOrDefault("--ocr-psm", Integer.toString(defaults.pageSegMode()))),
-                enabled(flags, "--ocr-denoise"), enabled(flags, "--ocr-book"), automatic(flags));
+                enabled(flags, "--ocr-denoise"), enabled(flags, "--ocr-book"), automatic(flags), tessdata(flags));
+    }
+
+    /** Принимает явную папку моделей, не читая её при разборе аргументов. */
+    private static Path tessdata(Map<String, String> flags) {
+        String directory = flags.get("--ocr-tessdata");
+        if (directory == null) return null;
+        if (directory.isBlank()) throw new IllegalArgumentException("--ocr-tessdata must be a directory path");
+        return Path.of(directory);
     }
 
     /** Оставляет автоматический анализ по умолчанию; явные настройки качества включают прежнее ручное поведение. */

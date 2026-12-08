@@ -1,11 +1,25 @@
 package ru.javacraft.pdfmarkdown.cli;
 
 import org.junit.jupiter.api.Test;
+import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Проверяет автоматический режим пользовательского CLI без запуска распознавания. */
 class CliAutomaticOptionsTest {
+    /** Папка моделей сама по себе сохраняет автоматический выбор разметки. */
+    @Test void tessdataDirectoryDoesNotDisableAutomaticSelection() {
+        var options = CliArguments.parse(new String[]{"convert", "input.pdf", "output", "--ocr-tessdata=models"}).options().ocr();
+        assertThat(options.automatic()).isTrue();
+        assertThat(options.tessdataDirectory()).isEqualTo(Path.of("models").toAbsolutePath());
+    }
+
+    /** Отклоняет имена файлов и пути в кодах языков даже при подключении внешних моделей. */
+    @Test void rejectsPathAsLanguageCode() {
+        assertThatThrownBy(() -> CliArguments.parse(new String[]{"convert", "input.pdf", "output",
+                "--ocr-tessdata=models", "--ocr-language=../eng"})).isInstanceOf(IllegalArgumentException.class);
+    }
+
     /** Включает OCR и автоматический анализ без единого дополнительного флага. */
     @Test void enablesOcrByDefault() {
         var options = CliArguments.parse(new String[]{"convert", "input.pdf", "output"}).options().ocr();

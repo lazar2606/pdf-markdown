@@ -85,7 +85,7 @@ class ConversionCliTest {
     /** Проверяет опечатки переключателя, диапазоны параметров и неизвестные флаги. */
     @ParameterizedTest
     @ValueSource(strings = {"--ocr=maybe", "--ocr-timeout=0", "--ocr-dpi=301", "--ocr-language=", "--ocr-language=deu",
-            "--ocr-psm=0", "--ocr-psm=1", "--ocr-psm=2", "--ocr-psm=12", "--ocr-psm=xyz", "--ocr-denoise=maybe",
+            "--ocr-psm=0", "--ocr-psm=1", "--ocr-psm=2", "--ocr-psm=12", "--ocr-psm=xyz", "--ocr-denoise=maybe", "--ocr-tessdata=",
             "--ocr-book=maybe", "--unknown=true", "--max-pages=-1", "--max-pages=", "--max-pages=abc", "--max-pages=2147483648"})
     void rejectsInvalidOcrFlags(String flag) {
         var result = run("convert", "input.pdf", "output", flag);

@@ -42,6 +42,7 @@ public final class ConversionCli {
         out.println("OCR automatically selects scan DPI, noise filtering and layout for each page. No document type required.");
         out.println("Pages are unlimited by default. Optional --max-pages=N sets a limit; --max-pages=0 removes it.");
         out.println("Bundled rus+eng models need no installation. Optional recognition timeout: --ocr-timeout=120");
+        out.println("Load additional .traineddata models with --ocr-tessdata=<directory> --ocr-language=<code[+code]>.");
         out.println("Legacy manual overrides (disable automatic selection): --ocr-language, --ocr-dpi, --ocr-psm, --ocr-denoise, --ocr-book");
         out.println("Optional encrypted PDF password: PDF_MARKDOWN_PASSWORD environment variable.");
         out.println("Without arguments or with --help, prints this help.");

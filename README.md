@@ -162,11 +162,25 @@ OCR можно явно отключить через `--ocr=false` или `--no
 
 | Флаг | Ручное значение по умолчанию | Назначение |
 | --- | --- | --- |
-| `--ocr-language=rus+eng` | `rus+eng` | Встроенные модели `rus` и `eng`. Можно выбрать одну или указать обе через `+` |
+| `--ocr-language=rus+eng` | `rus+eng` | Один код языка или несколько через `+` |
 | `--ocr-dpi=300` | `300` | Разрешение 72–300 DPI |
 | `--ocr-psm=3` | `3` | 3 — структура, 4 — колонка, 6 — блок, 11 — разрозненный текст |
 | `--ocr-denoise=true\|false` | `false` | Медианный фильтр 3×3 |
 | `--ocr-book=true\|false` | `false` | Прежний переключатель структурного форматирования; требует PSM 3 |
+
+Для внешней модели положите файл `<код>.traineddata` в папку и передайте её
+через `--ocr-tessdata`. Используйте модели Tesseract с поддержкой LSTM.
+Например, для `deu.traineddata` и встроенного английского:
+
+```powershell
+java -jar pdf-markdown-0.0.1-SNAPSHOT-exec.jar convert scan.pdf result '--ocr-tessdata=C:\files\tessdata' --ocr-language=deu+eng
+```
+
+Для каждого выбранного языка файл в заданной папке имеет приоритет. Если файла
+нет, для `rus` и `eng` используются встроенные модели. Остальные коды требуют
+соответствующих файлов в папке. В Java API задайте те же параметры через
+`OcrOptions.defaults().withTessdata(Path.of("C:/files/tessdata"), "deu+eng")`
+и передайте настройку в `ConversionOptions.withOcr(...)`.
 
 В Java API `ConversionOptions.defaults()` уже включает OCR с автоматическим подбором.
 Для отключения используйте `.withOcr(OcrOptions.defaults().withEnabled(false))`.

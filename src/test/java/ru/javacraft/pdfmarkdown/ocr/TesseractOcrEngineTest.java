@@ -21,7 +21,7 @@ class TesseractOcrEngineTest {
     /** Проверяет работу реального второго прохода после истечения первого срока. */
     @Test void contentsRetryStartsWithAFreshDeadline() throws Exception {
         var options = new OcrOptions(true, "rus", 30, 200, 3, false, true);
-        try (var models = new BundledModelReader(); var api = new DeadlineProbe();
+        try (var models = new OcrModelReader(null); var api = new DeadlineProbe();
              var image = NativeImage.load(contentsImage(), false)) {
             int status = api.Init("pdf-markdown-bundled-tessdata", 0, options.languages(), OEM_LSTM_ONLY,
                     (BytePointer) null, 0, null, null, false, models);

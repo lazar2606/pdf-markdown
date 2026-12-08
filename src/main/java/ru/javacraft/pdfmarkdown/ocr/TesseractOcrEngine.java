@@ -2,6 +2,7 @@ package ru.javacraft.pdfmarkdown.ocr;
 
 import org.bytedeco.javacpp.BytePointer;
 import org.bytedeco.javacpp.Loader;
+import org.bytedeco.tesseract.StringVector;
 import org.bytedeco.tesseract.TessBaseAPI;
 import ru.javacraft.pdfmarkdown.ConversionException;
 import ru.javacraft.pdfmarkdown.model.Layout.Glyph;
@@ -11,7 +12,9 @@ import ru.javacraft.pdfmarkdown.ocr.layout.OcrRegions;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import static org.bytedeco.tesseract.global.tesseract.OEM_LSTM_ONLY;
 import static org.bytedeco.tesseract.global.tesseract.TessDeleteText;
 import static ru.javacraft.pdfmarkdown.ConversionException.Reason.OCR_FAILED;
@@ -39,7 +42,7 @@ public final class TesseractOcrEngine implements OcrEngine {
     /** Проверяет направление строк без распознавания букв и без отдельной модели OSD. */
     @Override public boolean isSideways(Path image, OcrOptions options) throws IOException {
         if (Thread.currentThread().isInterrupted()) throw new ConversionException(OCR_FAILED, "OCR was interrupted");
-        try (BundledModelReader models = new BundledModelReader();
+        try (OcrModelReader models = new OcrModelReader(options.tessdataDirectory());
              TessBaseAPI api = new TessBaseAPI(); NativeImage raster = NativeImage.load(image, false)) {
             initialize(api, models, options);
             api.SetPageSegMode(3);
@@ -54,7 +57,7 @@ public final class TesseractOcrEngine implements OcrEngine {
     /** Владеет ресурсами одного прохода изображения страницы или выделенной области. */
     private OcrPage recognizeImage(Path image, OcrOptions options, boolean region) throws IOException {
         if (Thread.currentThread().isInterrupted()) throw new ConversionException(OCR_FAILED, "OCR was interrupted");
-        try (BundledModelReader models = new BundledModelReader();
+        try (OcrModelReader models = new OcrModelReader(options.tessdataDirectory());
              TessBaseAPI api = new TessBaseAPI(); NativeImage raster = NativeImage.load(image, options.denoise())) {
             initialize(api, models, options);
             api.SetPageSegMode(options.pageSegMode());
@@ -66,13 +69,27 @@ public final class TesseractOcrEngine implements OcrEngine {
         }
     }
 
-    /** Загружает модели callback-ом из JAR, не используя TESSDATA_PREFIX или PATH. */
-    private void initialize(TessBaseAPI api, BundledModelReader models, OcrOptions options) throws IOException {
+    /** Загружает модели средствами Java и проверяет результат нативной инициализации. */
+    private void initialize(TessBaseAPI api, OcrModelReader models, OcrOptions options) throws IOException {
+        models.validateDirectory();
         int status = api.Init("pdf-markdown-bundled-tessdata", 0, options.languages(), OEM_LSTM_ONLY,
                 (BytePointer) null, 0, null, null, false, models);
         models.verify();
         if (status != 0) {
-            throw new ConversionException(OCR_FAILED, "Cannot initialize bundled OCR models");
+            throw new ConversionException(OCR_FAILED, "Cannot initialize OCR models: " + options.languages());
+        }
+        if (options.tessdataDirectory() != null) verifyLoadedLanguages(api, options.languages());
+    }
+
+    /** Не теряет запрошенный язык, если Tesseract смог запуститься с остальными моделями. */
+    private void verifyLoadedLanguages(TessBaseAPI api, String languages) throws IOException {
+        Set<String> loaded = new HashSet<>();
+        try (StringVector names = new StringVector()) {
+            api.GetLoadedLanguagesAsVector(names);
+            for (long i = 0; i < names.size(); i++) loaded.add(names.get(i).getString(StandardCharsets.UTF_8));
+        }
+        for (String language : languages.split("\\+")) {
+            if (!loaded.contains(language)) throw new ConversionException(OCR_FAILED, "Cannot initialize OCR model: " + language);
         }
     }
 

@@ -12,7 +12,7 @@ public final class BundledModels {
 
     /** Возвращает встроенную модель; произвольные имена ресурсов не допускаются. */
     public static byte[] read(String language) throws IOException {
-        if (!"eng".equals(language) && !"rus".equals(language)) {
+        if (!includes(language)) {
             throw new ConversionException(OCR_FAILED, "Unsupported bundled OCR language: " + language);
         }
         try (InputStream resource = BundledModels.class.getResourceAsStream("/tessdata/" + language + ".traineddata")) {
@@ -20,4 +20,7 @@ public final class BundledModels {
             return resource.readAllBytes();
         }
     }
+
+    /** Проверяет наличие модели в фиксированном наборе ресурсов. */
+    static boolean includes(String language) { return "eng".equals(language) || "rus".equals(language); }
 }
