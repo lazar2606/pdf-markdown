@@ -1,9 +1,12 @@
 # PDF → Markdown
 
-PDF Markdown преобразует PDF в Markdown с таблицами и иллюстрациями. Результат можно
-открыть в Obsidian. Доступны Java API и CLI. Конвертация и OCR выполняются локально.
+**English** · [Русский](README.ru.md)
 
-## Результат
+PDF Markdown converts PDFs to Markdown with tables and illustrations. It provides
+a Java API and a CLI. Conversion and OCR run locally, and the output can be opened
+in Obsidian.
+
+## Output
 
 ```text
 my-document/
@@ -14,45 +17,48 @@ my-document/
     └── ...
 ```
 
-Markdown содержит заголовки, абзацы, списки, полужирное и курсивное выделение,
-моноширинные блоки, обычные HTTP(S)/mailto-ссылки и GFM-таблицы. Иллюстрации вставляются
-относительными ссылками `![](assets/...)`. Перемещайте всю папку целиком.
-Откройте `document.md` в режиме чтения Obsidian. HTML-якоря `page-N` и комментарии
-сохраняют соответствие исходным страницам без видимых разрывов страниц.
+The Markdown includes headings, paragraphs, lists, bold and italic text, monospaced
+blocks, HTTP(S) and mailto links, and GitHub Flavored Markdown (GFM) tables.
+Illustrations use relative links such as `![](assets/...)`. Move the entire output
+directory together to keep those links working.
 
-Извлечение учитывает расположение блоков, размер/начертание шрифта, закладки документа,
-межстрочные интервалы, разделители таблиц и колонки. Повторяющиеся верхние/нижние
-колонтитулы в крайних 7,5% страницы удаляются при наличии минимум трёх страниц
-и повторении на 60% страниц. Обычные переносы строк объединяются в абзацы;
-печатные дефисы сохраняются, мягкий перенос удаляется при соединении строк.
+Open `document.md` in Obsidian's reading view. HTML anchors of the form `page-N` and
+comments preserve references to the original pages without visible page breaks.
 
-Изображения сохраняются как видимые фрагменты отрендеренной страницы в PNG (144 DPI),
-с учётом поворота, CropBox, масок, обрезки и вложенных Form XObjects. Перекрывающиеся
-изображения объединяются. Это сохраняет вид иллюстрации; оригинальные JPEG-потоки
-и исходное разрешение не экспортируются. Векторные фигуры сохраняются в отдельном
-снимке страницы, ссылка на который помещается после её текста.
+Extraction considers block positions, font size and style, bookmarks, line spacing,
+table separators, and columns. With at least three pages, headers and footers in the
+outermost 7.5% of the page are removed if they recur on 60% of pages. Line breaks
+within paragraphs are joined. Printed hyphens are preserved, and soft hyphens are
+removed when lines are joined.
 
-## Сборка и CLI
+Images are exported as visible regions of the rendered page at 144 DPI in PNG,
+accounting for rotation, CropBox, masks, clipping, and nested Form XObjects.
+Overlapping images are merged. The export preserves the appearance of the illustration
+at the render resolution. Pages with vector graphics include a separate preview
+linked after the page text.
 
-Для сборки нужны JDK 17 или новее и Maven. Выполните в корне репозитория,
-чтобы собрать CLI и конвертировать приложенный пример с текстом и сканом:
+## Build and CLI
+
+Build with JDK 17 or later and Maven. Run these commands from the repository root
+to build the CLI and convert the included sample with both text and a scanned page.
 
 ```powershell
 mvn package
 java -jar target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar convert "src/test/resources/pdf/mixed-business-document-with-scan.pdf" "target/sample-conversion"
 ```
 
-Папка назначения должна быть новой. Существующие файлы не перезаписываются.
-При ошибке временная папка удаляется. Обычный JAR без суффикса `-exec` пригоден как
-зависимость; `-exec.jar` содержит зависимости и запускается самостоятельно.
-Для зашифрованного PDF задайте переменную `PDF_MARKDOWN_PASSWORD` (не передавайте
-пароль аргументом командной строки). Код возврата: `0` — успех, `1` — ошибка,
-`2` — неверные аргументы или неизвестная команда. Запуск без аргументов или с `--help`
-выводит справку. Предупреждения не означают ошибку CLI: проверяйте `conversion-report.json`.
+Choose a destination directory that does not exist. The converter preserves existing
+files and removes its temporary output if conversion fails. Use the regular JAR as a
+dependency or the self-contained `-exec.jar` to run the CLI.
 
-CLI записывает stdout и stderr в UTF-8 независимо от кодировки JVM. Markdown и JSON
-также сохраняются в UTF-8. При использовании старой Windows PowerShell настройте
-кодировку текущего сеанса перед запуском:
+For encrypted PDFs, set `PDF_MARKDOWN_PASSWORD` in the environment. The CLI's exit
+codes are `0` for success, `1` for a conversion error, and `2` for invalid arguments
+or an unknown command. Run with `--help` or without arguments to see the usage
+message. Page warnings are recorded in `conversion-report.json`.
+
+The CLI writes stdout and stderr in UTF-8 regardless of the JVM's default encoding.
+Markdown and JSON also use UTF-8. In older versions of Windows PowerShell, set the
+session encoding before running the CLI.
 
 ```powershell
 $OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -60,163 +66,158 @@ $OutputEncoding = [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($f
 
 ## OCR
 
-OCR включён по умолчанию для страниц без текстового слоя:
+OCR is enabled by default for pages without a text layer.
 
 ```powershell
 java -jar target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar convert "C:/docs/scan.pdf" "C:/vault/scan"
-# Явно отключить OCR:
-java -jar target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar convert "C:/docs/scan.pdf" "C:/vault/scan" --ocr=false
+# Convert to a separate directory with OCR disabled
+java -jar target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar convert "C:/docs/scan.pdf" "C:/vault/scan-no-ocr" --ocr=false
 ```
 
-`--ocr` — сокращение для `--ocr=true`, `--no-ocr` — для `--ocr=false`.
-Если переключатель передан несколько раз, действует последнее значение.
-Все флаги указываются после входного файла и папки результата.
+`--ocr` is shorthand for `--ocr=true`. `--no-ocr` is shorthand for `--ocr=false`.
+When the switch is repeated, its last value takes effect. Place all flags after the
+input path and the output directory.
 
-Tesseract 5.5.3 и Leptonica 1.87.0 поставляются как нативные библиотеки через
-[JavaCPP Presets 1.5.14](https://github.com/bytedeco/javacpp-presets/tree/1.5.14/tesseract).
-Русская и английская модели [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)
-включены в ресурсы библиотеки и читаются непосредственно из JAR. Отдельная установка
-Tesseract, настройка `PATH` и скачивание моделей при запуске не нужны.
-Документы обрабатываются внутри JVM и не отправляются по сети.
+Tesseract 5.5.3 and Leptonica 1.87.0 ship as native libraries through JavaCPP
+Presets 1.5.14. The Russian and English models are read from the JAR. The JVM
+processes documents locally with the bundled engine and models.
+[JavaCPP Presets](https://github.com/bytedeco/javacpp-presets/tree/1.5.14/tesseract) · [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)
 
-Это Java API с JNI, а не реализация OCR на чистой Java. В зависимости включены
-готовые нативные сборки для следующих настольных платформ:
+The Java API calls the native OCR engine through JNI. The dependencies provide
+native binaries for these desktop platforms.
 
-| ОС | Архитектуры JVM |
+| OS | JVM architectures |
 | --- | --- |
 | Windows | x86_64 |
 | Linux | x86_64, ARM64 |
 | macOS | Intel x86_64, Apple Silicon ARM64 |
 
-Windows ARM64 и 32-битные JVM не поддерживаются комплектом. Сборка Linux рассчитана
-на совместимое системное окружение; работа на musl/Alpine не проверена.
-Реальное распознавание проверено на Windows x86_64 (включая кириллицу в путях)
-и Linux x86_64 в контейнере `eclipse-temurin:17-jre-jammy` без сети и установленного
-Tesseract. Запуск на macOS и ARM64 в текущем окружении не проверялся.
+OCR has been tested on Windows x86_64 with Cyrillic paths and on Linux x86_64 in
+the `eclipse-temurin:17-jre-jammy` container with networking disabled. macOS, ARM64,
+and musl-based Linux distributions such as Alpine remain unverified. Windows ARM64
+and 32-bit JVMs are outside the bundled platform set.
 
-JavaCPP автоматически извлекает нативные библиотеки в свой пользовательский кеш.
-Каталог должен быть доступен для записи и загрузки нативных библиотек; при необходимости
-задайте `-Dorg.bytedeco.javacpp.cachedir=/path/to/cache` перед `-jar`.
-При выключенном OCR нативные библиотеки не загружаются.
+JavaCPP extracts the native libraries to its user cache. The cache directory must be
+writable and allow native library loading. To select a different directory, pass
+`-Dorg.bytedeco.javacpp.cachedir=/path/to/cache` before `-jar`. The native libraries are
+loaded only when OCR is used.
 
-### Автоматический анализ страниц
+### Automatic page analysis
 
-Для книги, счёта, записки или смешанного документа специальные флаги не требуются:
-OCR и автоматический подбор настроек включены по умолчанию.
-Тип документа задавать не требуется. Анализ выполняется отдельно для каждой страницы:
+The default settings analyze each page separately and work with books, invoices,
+memos, and mixed documents without a document type flag.
 
-- Страницы с текстовым слоем обрабатываются без OCR.
-- DPI определяется по размеру и размещению крупнейшего растра, занимающего минимум
-  четверть страницы. Значение округляется до 25 DPI в пределах 150–300; если подходящего
-  скана нет, используется 300 DPI.
-- На светлом фоне проверяются изолированные тёмные точки в окне 5×5. При выраженном
-  точечном шуме включаются медианный фильтр 3×3 и поиск разрозненного текста PSM 11.
-  Чистые страницы проходят анализ структуры PSM 3 без фильтра.
-- Основное распознавание страницы использует `rus+eng`. Для шумной страницы с
-  преимущественно латинским текстом (не менее 30 латинских букв и менее 10% кириллицы
-  относительно латиницы) выполняется повторный проход с `eng`, чтобы уменьшить подмены
-  похожих букв.
-- При структурном анализе сохраняются абзацы, выделяются крупные заголовки,
-  вырезаются найденные фотографии и восстанавливается порядок чтения.
-  Оглавление с самостоятельным заголовком получает дополнительный проход PSM 6
-  для сохранения номеров справа. Оно не преобразуется в таблицу.
-- На структурированных OCR-страницах таблица принимается при устойчивом выравнивании
-  минимум трёх колонок, вне областей иллюстраций. Двухколоночные указатели и пары
-  «название — номер страницы» остаются текстом. На цифровых страницах действуют
-  прежние правила таблиц с рамками и без рамок.
-- На сканах дополнительно ищутся замкнутые сетки рамок. Область таблицы очищается
-  от линий и распознаётся отдельно в четырёх ориентациях (0°, 90°, 180°, 270°)
-  с PSM 6. Выбор учитывает объём и оценку достоверности распознанных букв и цифр.
-  Ячейки собираются по границам сетки с сохранением пустых значений и итогов.
-  Подтверждённая область маскируется только во временном входе общего OCR:
-  окружающий текст и исходный снимок остаются в прежней ориентации.
+- Pages with a text layer use direct extraction.
+- DPI is estimated from the size and placement of the largest raster image covering
+  at least a quarter of the page. It is rounded to a multiple of 25 within 150–300 DPI,
+  with 300 DPI as the fallback.
+- On a light background, a 5×5 window detects isolated dark dots. Pages with
+  substantial speckle noise use a 3×3 median filter and sparse text mode (PSM 11).
+  Clean pages use automatic layout analysis (PSM 3) without filtering.
+- The default language combination is `rus+eng`. On noisy pages with at least 30 Latin
+  letters and fewer than one Cyrillic letter per ten Latin letters, Tesseract tries
+  `eng` alone to reduce substitutions between similar letters.
+- Layout analysis preserves paragraphs, detects large headings, crops photographs,
+  and reconstructs reading order. A table of contents with a standalone Russian
+  heading (`Оглавление` or `Содержание`) gets an additional PSM 6 pass to preserve
+  page numbers on the right. Its entries stay as text.
+- On structured OCR pages, stable alignment across at least three columns outside
+  illustrations can produce a table. Two-column indexes and title–page-number
+  pairs stay as text. Digital pages use the rules for ruled and borderless tables.
+- Scanned pages are also checked for closed table grids. Grid lines are removed, and
+  the region is recognized separately at 0°, 90°, 180°, and 270° with PSM 6.
+  Selection uses the amount and confidence of recognized letters and digits. Grid
+  boundaries define the cells, including empty cells and totals. A confirmed region
+  is masked only in the temporary image used for page OCR. The surrounding text and
+  source preview retain their original orientation.
 
-Растровый анализ рамок работает для прямоугольных сеток на светлом фоне,
-минимум с двумя строками и двумя колонками. Рассматриваются до 16 сеток на странице,
-до 1024 ячеек в сетке; области с плотной тёмной заливкой отбрасываются до OCR.
-Требуются минимум четыре распознанных слова, оценка движка от 60 из 100,
-взвешенная по длине слов, и суммарный балл по буквам и цифрам от 200.
-Неподтверждённая сетка остаётся во входном изображении для общего OCR. Косые рамки,
-сложные объединения ячеек, частичные линии и тёмные таблицы требуют сверки с оригиналом.
+Grid detection looks for rectangular grids on light backgrounds with at least two
+rows and two columns. It considers up to 16 grids per page and 1,024 cells per grid.
+Densely shaded areas are rejected before OCR. A candidate needs at least four
+recognized words, word-length-weighted confidence of at least 60 out of 100, and a
+combined letter-and-digit score of at least 200. Unconfirmed grids remain available
+to page OCR. Check the original scan for skewed grids, complex merged cells, partial
+lines, and dark tables.
 
-Это эвристики по содержимому, а не классификация по имени файла или количеству страниц.
-Параметры, выбранные для каждой страницы, записываются в `conversion-report.json`
-в массив `ocrPages`. Поле `ocr` содержит запрошенные настройки (`automatic: true`
-по умолчанию), а не общий профиль, ошибочно приписанный всем страницам.
-Для подтверждённых растровых таблиц в `ocrPages[].tables` сохраняются область
-в PDF-пунктах, `clockwiseRotationDegrees` (коррекция области по часовой стрелке),
-число строк и колонок, оценка движка и фактические настройки отдельного прохода.
+`conversion-report.json` lists the effective settings for each page in `ocrPages`.
+The top-level `ocr` field records the requested settings, with `automatic: true`
+by default. Each confirmed raster table in `ocrPages[].tables` includes its region
+in PDF points, clockwise rotation in `clockwiseRotationDegrees`, row and column
+counts, confidence, and the settings used for that pass.
 
-Иллюстрации экспортируются в PNG. Структурированные OCR-страницы получают ссылку на
-JPEG-снимок с качеством 90% при `renderDpi` (144 по умолчанию). Если пригодный текст
-не найден, страница сохраняется полным PNG. Исходный PDF не изменяется.
+Illustrations use PNG. Structured OCR pages link to a JPEG preview at 90% quality
+and `renderDpi` (144 by default). A page with no usable text is exported as a full-page
+PNG. The converter reads the original PDF without changing it.
 
-### Дополнительные настройки
+### Additional OCR settings
 
-OCR можно явно отключить через `--ocr=false` или `--no-ocr`. Флаг `--ocr-timeout`
-задаёт лимит на отдельный проход распознавания (1–600 секунд, по умолчанию 120)
-и сам по себе сохраняет автоматический анализ.
-Для совместимости оставлены прежние ручные параметры. Если передан хотя бы один
-из перечисленных ниже флагов, автоматический подбор отключается и используются
-явно заданные значения вместе с прежними значениями по умолчанию:
+Use `--ocr=false` or `--no-ocr` to disable OCR. `--ocr-timeout` sets a timeout of
+1–600 seconds for each recognition pass and defaults to 120 seconds. You can set it
+while keeping automatic analysis enabled.
 
-| Флаг | Ручное значение по умолчанию | Назначение |
+Any of the flags in this table selects manual mode. For settings you omit, the CLI
+uses the defaults shown below.
+
+| Flag | Default in manual mode | Purpose |
 | --- | --- | --- |
-| `--ocr-language=rus+eng` | `rus+eng` | Один код языка или несколько через `+` |
-| `--ocr-dpi=300` | `300` | Разрешение 72–300 DPI |
-| `--ocr-psm=3` | `3` | 3 — структура, 4 — колонка, 6 — блок, 11 — разрозненный текст |
-| `--ocr-denoise=true\|false` | `false` | Медианный фильтр 3×3 |
-| `--ocr-book=true\|false` | `false` | Прежний переключатель структурного форматирования; требует PSM 3 |
+| `--ocr-language=rus+eng` | `rus+eng` | One language code or several joined with `+` |
+| `--ocr-dpi=300` | `300` | Recognition resolution from 72 to 300 DPI |
+| `--ocr-psm=3` | `3` | 3 for layout analysis, 4 for a column, 6 for a block, 11 for sparse text |
+| `--ocr-denoise=true\|false` | `false` | 3×3 median filter |
+| `--ocr-book=true\|false` | `false` | Structured formatting, requires PSM 3 |
 
-Для внешней модели положите файл `<код>.traineddata` в папку и передайте её
-через `--ocr-tessdata`. Используйте модели Tesseract с поддержкой LSTM.
-Например, для `deu.traineddata` и встроенного английского:
+Use `--ocr-tessdata` to point to a directory containing external Tesseract LSTM
+models named `<code>.traineddata`. This example uses a local `deu.traineddata`
+model and the bundled English model.
 
 ```powershell
-java -jar pdf-markdown-0.0.1-SNAPSHOT-exec.jar convert scan.pdf result '--ocr-tessdata=C:\files\tessdata' --ocr-language=deu+eng
+java -jar target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar convert scan.pdf result '--ocr-tessdata=C:\files\tessdata' --ocr-language=deu+eng
 ```
 
-Для каждого выбранного языка файл в заданной папке имеет приоритет. Если файла
-нет, для `rus` и `eng` используются встроенные модели. Остальные коды требуют
-соответствующих файлов в папке. В Java API задайте те же параметры через
+For each selected language, a file in the specified directory takes precedence.
+If the directory has no matching file, `rus` and `eng` fall back to their bundled
+models. Other languages require their own files. Conversion fails if a requested
+model is missing or cannot be loaded. Passing only `--ocr-tessdata` keeps automatic
+analysis enabled.
+
+In Java, select external models with
 `OcrOptions.defaults().withTessdata(Path.of("C:/files/tessdata"), "deu+eng")`
-и передайте настройку в `ConversionOptions.withOcr(...)`.
+and pass the result to `ConversionOptions.withOcr(...)`.
+`ConversionOptions.defaults()` enables automatic OCR. Use
+`.withOcr(OcrOptions.defaults().withEnabled(false))` to disable it.
+Existing constructors with explicitly specified OCR settings select manual mode.
 
-В Java API `ConversionOptions.defaults()` уже включает OCR с автоматическим подбором.
-Для отключения используйте `.withOcr(OcrOptions.defaults().withEnabled(false))`.
-Прежние конструкторы с явно заданными параметрами сохраняют ручное поведение.
-Внешний Tesseract не используется; параметр `--tesseract` не поддерживается.
+OCR and layout recovery can make mistakes on complex tables, columns, photographs
+with text, and unusual fonts. The OCR path preserves text content and joins
+hyphenated lines heuristically. On structured pages, paragraphs scoring below 35 out
+of 100 on average are discarded. Numeric columns are preserved even when recognized
+as separate paragraphs. Tables without a recognized grid can be reconstructed from
+word alignment, including on slightly tilted scans. These tables get the
+`TABLE_LAYOUT_REVIEW` warning and a link to the original scan for comparison.
 
-Распознавание и восстановление структуры могут ошибаться на сложных таблицах,
-колонках, фотографиях с надписями и необычных шрифтах. Начертания шрифтов не
-восстанавливаются. Переносы слов соединяются эвристически. На структурированных
-страницах абзацы со средней оценкой движка ниже 35 из 100 отбрасываются.
-Числовые колонки сохраняются, даже если OCR выделил их в отдельные абзацы.
-Таблицы без распознанной сетки восстанавливаются по выравниванию слов с учётом
-небольшого наклона скана. Такие таблицы отмечаются в отчёте кодом `TABLE_LAYOUT_REVIEW`. Оригинал доступен
-по ссылке на снимок. Результаты и числовые значения требуют сверки с источником.
+OCR runs on pages without a nonempty text layer. Images embedded in digital pages
+are exported as illustrations. A recognized page or table gets `OCR_APPLIED` in the
+report. Pages with no OCR text are saved as previews with `OCR_EMPTY` and
+`NO_TEXT_LAYER`. In sparse text mode (PSM 11), words scoring below 35 are discarded.
+If fewer than half of the words score at least 50 out of 100, the output keeps the
+source preview and any confirmed raster tables, and the report records
+`OCR_LOW_CONFIDENCE`.
 
-OCR запускается только на страницах без непустого текстового слоя; изображения
-внутри цифровой страницы отдельно не распознаются. При распознанном тексте или таблице
-в отчёт добавляется `OCR_APPLIED`. Если OCR ничего не нашёл, страница сохраняется снимком,
-а отчёт содержит `OCR_EMPTY` и `NO_TEXT_LAYER`. В режиме поиска разрозненных слов (PSM 11)
-слова с оценкой ниже 35 отбрасываются. Если меньше половины слов набрали 50 из 100,
-сохраняются исходный снимок и подтверждённые растровые таблицы, а отчёт содержит
-`OCR_LOW_CONFIDENCE`. Ошибка движка, превышение времени на
-распознавание или лимита ресурсов завершают CLI с кодом `1` без публикации частичного
-результата. Движок проверяет лимит кооперативно. Для повторного определения языка,
-дополнительного распознавания оглавления и каждой ориентации таблицы действует свой
-лимит. Временные OCR-изображения удаляются после обработки.
+Engine errors, OCR timeouts, and resource limits cause exit code `1` and prevent
+publication of partial output. The engine checks its deadline cooperatively.
+Language retries, the extra table-of-contents pass, and each table orientation have
+their own deadlines. Temporary OCR images are deleted after processing.
 
-## Использование как Java-библиотеки
+## Use as a Java library
 
-Установите библиотеку из исходников в локальный Maven-репозиторий:
+Install the library from source into your local Maven repository.
 
 ```powershell
 mvn install
 ```
 
-В проекте потребителя достаточно одной зависимости; Maven подтянет JavaCPP и нативные сборки:
+Add the dependency to your project. Maven resolves JavaCPP and its native binaries
+transitively.
 
 ```xml
 <dependency>
@@ -237,205 +238,201 @@ ConversionResult result = new PdfMarkdownConverter().convert(
         Path.of("source.pdf"), Path.of("new-output-directory"), options);
 ```
 
-API требует Java 17+; вызов может выбросить `IOException`.
-Обычный JAR содержит модели, но для ручного classpath нужны также транзитивные зависимости.
-Для CLI используется единый `-exec.jar`, уже содержащий все зависимости и нативные сборки.
+The API requires Java 17 or later and can throw `IOException`. The regular JAR
+includes the language models. If you assemble the classpath manually, add the
+transitive dependencies as well. The executable JAR includes all CLI dependencies
+and native binaries.
 
-## Структура кода
+## Code structure
 
-См. [последовательность конвертации](docs/flows/pdf-markdown.puml) и
-[поток данных CLI](docs/data-flows/pdf-markdown.puml).
+The internal packages live under `ru.javacraft.pdfmarkdown`.
 
-Внутренние классы разделены по пакетам внутри `ru.javacraft.pdfmarkdown`:
+- `conversion` loads the PDF and processes the document page by page.
+- `extraction` extracts characters, lines, links, tables, and graphics.
+- `model` defines the geometry of blocks and pages.
+- `render` analyzes structure and renders Markdown.
+- `output` writes images and the report and publishes the completed directory.
+- `cli` parses arguments and reports conversion results.
+- `ocr` handles Tesseract, model loading, TSV output, deadlines, and temporary images.
 
-- `conversion` — загрузка PDF, обработка документа и отдельной страницы.
-- `extraction` — извлечение символов, строк, ссылок, таблиц и графики.
-- `model` — геометрические модели блоков и размеры страниц.
-- `render` — анализ структуры и формирование Markdown.
-- `output` — изображения, отчёт и публикация готовой папки.
-- `cli` — аргументы командной строки и вывод результата.
-- `ocr` — встроенный Tesseract, модели, TSV-результат, deadline и временные изображения.
+[Conversion sequence](docs/flows/pdf-markdown.puml) · [CLI data flow](docs/data-flows/pdf-markdown.puml)
 
-Методы и конструкторы основного и тестового кода ограничены 20 строками
-от объявления до закрывающей скобки, включая пустые строки и аннотации.
-Каждый явно объявленный метод и конструктор документирован Javadoc; `var`
-разрешён только в тестах. `SourceStyleTest` проверяет эти правила по AST Java
-при обычном запуске `mvn test`, без дополнительных зависимостей.
+Methods and constructors in production and test code are limited to 20 lines,
+including blank lines and annotations. Each explicit method and constructor has
+Javadoc. `var` is reserved for tests. `SourceStyleTest` checks these rules against the
+Java AST during `mvn test` using the JDK.
 
-## Лимиты
+## Limits
 
-Ограничения по умолчанию: PDF 100 MiB, 2000 файлов изображений, 25 млн пикселей
-на рендер страницы, суммарный результат 250 MiB.
-Количество страниц по умолчанию не ограничено (`maxPages = 0`).
-Большие страницы отклоняются до выделения буфера рендера. PDFBox использует временный
-диск для кеша документа; текст и изображения обрабатываются постранично.
-При необходимости можно задать положительный лимит; он включителен и проверяется
-до конвертации без публикации частичного результата. Ноль отключает только лимит
-числа страниц, остальные ограничения продолжают действовать.
+The defaults allow a 100 MiB input PDF, 2,000 image files, 25 million pixels per
+page render, and 250 MiB of total output. The page count is unlimited by default
+(`maxPages = 0`). Oversized pages are rejected before allocating a render buffer.
+PDFBox uses temporary disk space for the document cache, and text and images are
+processed page by page.
+
+A positive page limit is inclusive and checked before conversion, so exceeding it
+produces no partial output. Setting the limit to zero keeps all other limits in force.
 
 ```powershell
-# Число страниц не ограничено, дополнительные флаги не нужны:
+# Use the default unlimited page count
 java -jar "target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar" convert "input.pdf" "unlimited-output"
-# Ограничить обработку документами до 500 страниц:
+# Accept documents with up to 500 pages
 java -jar "target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar" convert "input.pdf" "bounded-output" --max-pages=500
-# Явно отключить лимит:
+# Explicitly disable the page limit
 java -jar "target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar" convert "input.pdf" "another-output" --max-pages=0
 ```
 
-В Java API используются `ConversionOptions.defaults().withMaxPages(500)` для
-ограничения и `.withMaxPages(0)` для его отключения. Отрицательные значения запрещены.
-`PageLimitTest` конвертирует 1000 страниц через CLI без флагов, а также проверяет
-обработку 500 и отказ на 501-й странице при явно выбранном лимите 500.
+In Java, use `ConversionOptions.defaults().withMaxPages(500)` to set a limit and
+`.withMaxPages(0)` to disable it. Negative values are invalid. `PageLimitTest`
+converts 1,000 pages through the CLI with default settings and verifies that a limit
+of 500 accepts 500 pages and rejects 501.
 
-Распакованные изображения и формы XObject кешируются только в пределах текущей
-страницы и освобождаются после каждого прохода страницы, включая обработку ошибок.
-Кеш шрифтов остаётся общим; рендерер не удерживает пиксельный буфер предыдущей страницы.
-Лимиты не заменяют изоляцию процесса и тайм-ауты при обработке недоверенных PDF.
+Decoded images and Form XObjects are cached only for the current page and released
+after each pass, including on failure. The font cache is shared across pages.
+Use process isolation and timeouts when processing untrusted PDFs.
 
-Для явного ограничения Java-кучи CLI запускается, например, так:
+Set a Java heap limit with `-Xmx` before `-jar`.
 
 ```powershell
 java -Xmx512m -jar "target/pdf-markdown-0.0.1-SNAPSHOT-exec.jar" convert "input.pdf" "new-output-directory"
 ```
 
-`Xmx` ограничивает Java heap. Нативные библиотеки Tesseract/Leptonica, стеки потоков
-и другие ресурсы JVM используют дополнительную память вне heap. Потребление зависит
-от размеров и сложности отдельных страниц, поэтому успешный прогон не гарантирует
-обработку любого PDF в том же объёме памяти.
+Tesseract, Leptonica, JVM thread stacks, and other native resources can use
+additional memory outside the Java heap. Peak usage depends on the size and
+complexity of individual pages.
 
-### Нагрузочная проверка памяти
+### Memory stress test
 
 ```powershell
 mvn test "-Dtest=LargeDocumentMemoryTest" "-Dpdf.memory.integration.enabled=true"
-# Повторить с другим лимитом Java-кучи дочерней программы:
+# Repeat with a different heap limit for the child process
 mvn test "-Dtest=LargeDocumentMemoryTest" "-Dpdf.memory.integration.enabled=true" "-Dpdf.memory.heap.mb=512"
 ```
 
-Тест выключен по умолчанию и создаёт два PDF по 500 страниц: с текстовым слоем и
-с растровыми сканами без текстового слоя. На каждой странице своё изображение
-1240×1754; суммарно это более миллиарда исходных пикселей, а не 500 ссылок на один
-общий растр. В обоих случаях запускается настоящий CLI в отдельной JVM с
-`-Xmx256m` по умолчанию и `-XX:+ExitOnOutOfMemoryError`. Сканированный документ
-проходит все 500 вызовов настоящего встроенного OCR с автоматическими настройками.
-Проверяются успешное завершение, все 500 якорей, изображения, отчёт OCR и отсутствие
-`OutOfMemoryError` в логе. Ограничение времени каждого дочернего процесса — 30 минут.
+This opt-in test generates two 500-page PDFs, one with a text layer and one
+containing only scans. Each page has its own 1240×1754 image, for more than a
+billion source pixels in each document. The test runs the real CLI in a child JVM
+with `-Xmx256m` by default and `-XX:+ExitOnOutOfMemoryError`. All 500 scanned pages
+use the bundled OCR engine with automatic settings.
 
-Диагностика сохраняется в уникальных каталогах `target/memory-diagnostics`:
-исходный PDF, результат, `cli.log`, `gc.log`, PID и `memory.json`. В JSON находятся
-предел heap, измеренный каждые 50 мс пик занятой кучи, число сборок GC и время
-конвертации. Эти измерения не включают нативную память OCR. Генерация фикстуры и Maven
-работают вне дочернего лимита heap и не входят в измеренное время конвертации.
+The test checks successful completion, all 500 page anchors, exported images, the
+OCR report, and the absence of `OutOfMemoryError`. Each child process has a
+30-minute deadline. Unique directories under `target/memory-diagnostics` contain
+the input PDF, result, `cli.log`, `gc.log`, process ID, and `memory.json`. The JSON
+records the heap limit, peak heap occupancy sampled every 50 ms, garbage collection
+count, and conversion time. These measurements cover the child process's Java heap
+and exclude native OCR memory. Maven and fixture generation run outside the child
+process's heap limit and conversion timing.
 
-## Точность и ограничения
+## Accuracy and limitations
 
-PDF обычно хранит команды рисования, а не смысловую структуру документа.
-Заголовки, абзацы, списки и порядок колонок восстанавливаются эвристически;
-универсального точного восстановления для любого PDF модуль не гарантирует.
+PDFs usually store drawing instructions. Heading levels, paragraphs, lists, and
+column order are reconstructed heuristically, so accuracy varies with the source
+layout.
 
-- Таблицы с рамками извлекаются через Tabula. Таблицы без рамок определяются
-  консервативно: от трёх строк со стабильными колонками и числовыми значениями.
-  В GFM первая строка считается заголовком. Объединённые ячейки, вложенные таблицы,
-  повторные заголовки на следующей странице и многостраничные таблицы могут требовать правки.
-  Таблицы с пустыми или возможными объединёнными ячейками получают предупреждение
-  `TABLE_LAYOUT_REVIEW` и ссылку на снимок исходной страницы для сверки.
-- У сканов без текстового слоя по умолчанию выполняется OCR. При явном отключении
-  или отсутствии распознанного текста страница сохраняется целиком в PNG
-  с предупреждением `NO_TEXT_LAYER`.
-  Качество OCR зависит от разрешения и ориентации скана, контраста и выбранных языков.
-- Формулы, сноски, произвольная верстка, вертикальный/RTL-текст и сложные диаграммы
-  могут не восстановиться как семантический Markdown. Векторная графика получает
-  снимок страницы (`PAGE_PREVIEW`). Утерянное соответствие символов повреждённого
-  шрифта автоматически не исправляется.
-- Цвета, шрифты, точные размеры, HTML-таблицы с rowspan/colspan, интерактивные формы,
-  вложения и внутренние PDF-переходы не переносятся. Код сохраняется блоками без
-  определения языка. Изображения, состоящие из плиток, могут разбиваться на несколько файлов.
+- Tabula extracts ruled tables. The borderless detector requires stable columns
+  and numerical evidence across at least three rows. GFM treats the first row as
+  the header. Merged cells, nested tables, repeated headers, and multipage tables
+  may require editing. Empty or potentially merged cells can trigger
+  `TABLE_LAYOUT_REVIEW` and a link to the source preview.
+- Scans without a text layer use OCR by default. When OCR is disabled or produces no
+  usable text, the output includes a full-page PNG with `NO_TEXT_LAYER`. OCR
+  accuracy depends on scan resolution, orientation, contrast, and active languages.
+- Formulas, footnotes, free-form layouts, vertical text, right-to-left text, and
+  complex diagrams may be incomplete in Markdown. Vector graphics can trigger a
+  `PAGE_PREVIEW` link. Corrupt font encodings can leave some characters unreadable.
+- The output focuses on text, tables, and visible illustrations. Exact colors,
+  fonts, and element sizes, HTML row and column spans, interactive forms,
+  attachments, and internal PDF navigation are outside that scope. Code is exported
+  in blocks without language detection. Tiled images can produce several files.
 
-Отчёт содержит число страниц, таблиц, изображений и замечания с номерами страниц.
-Отсутствие предупреждений не является доказательством идеальной семантической точности.
+The conversion report includes counts of pages, tables, and images, plus warnings
+with the relevant page numbers. Use the page previews to verify details where
+accuracy matters.
 
-## Проверка
+## Tests
 
 ```powershell
 mvn test
-# Проверить sample-table.pdf, sample-heavy.pdf и sample10.pdf в указанной папке:
+# Test sample-table.pdf, sample-heavy.pdf, and sample10.pdf in the given directory
 mvn test "-Dpdf.samples=C:/docs"
-# Отключить тест публичного PDF с текстом, таблицей и изображениями:
+# Disable the mixed-content PDF test
 mvn test "-Dpdf.mixed.enabled=false"
-# Запустить только этот тест:
+# Run the mixed-content PDF test on its own
 mvn test "-Dtest=MixedContentPdfTest"
-# Пропустить интеграционные проверки, учитывающие общий флаг:
+# Skip tests that respect the shared native OCR switch
 mvn test "-Dpdf.ocr.integration.enabled=false"
-# Дополнительно проверить предоставленный шумный скан со счётом и запиской:
+# Test the supplied noisy scan containing an invoice and a memo
 mvn test "-Dpdf.ocr.sample=C:/docs/sample-scanned.pdf"
-# Проверить выбранные страницы предоставленной сканированной книги:
+# Test selected pages from the supplied scanned book
 mvn test "-Dpdf.ocr.book=C:/docs/book.pdf"
-# Проверить боковой скан формы с многоуровневой шапкой таблицы:
+# Test a sideways form scan with a multilevel table header
 mvn test "-Dpdf.ocr.employment=C:/docs/employment-form.pdf"
 ```
 
-`MixedContentPdfTest` включён по умолчанию. Он конвертирует готовый локальный
-[PDF со сканом](src/test/resources/pdf/mixed-business-document-with-scan.pdf), созданный
-из [публичного Sample Business Document](https://freetoolsforweb.com/sample-files/documents/pdf)
-добавлением девятой страницы-скана, и проверяет оба режима: с OCR и без него.
-Проверяются текст, заголовки, Unicode, строки таблицы, порядок блоков, PNG-иллюстрации,
-снимки страниц и ожидаемые предупреждения. На скане проверяется настоящий
-OCR русского и английского текста. Сеть при запуске теста не нужна.
-Файл, источник, разрешение на использование и SHA-256 описаны в
-[паспорте фикстуры](src/test/resources/pdf/README.md).
+`MixedContentPdfTest` runs by default. It converts a local fixture built from a
+public business document with a ninth, scanned page added. The test verifies both
+conversion modes, with and without OCR. It checks text, headings, Unicode, table
+rows, block order, PNG illustrations, page previews, and warnings. The OCR pass
+recognizes Russian and English with the bundled engine and runs offline.
+[Local fixture](src/test/resources/pdf/mixed-business-document-with-scan.pdf) · [Public source](https://freetoolsforweb.com/sample-files/documents/pdf) · [Fixture notes and SHA-256](src/test/resources/pdf/README.md)
 
-Тесты создают PDF с кириллицей, таблицами, списками, колонками, ссылками,
-растровыми/векторными иллюстрациями, поворотом, CropBox и вложенными формами.
-Проверяются команды CLI, коды завершения, пароли, разрешения PDF, лимиты
-и отсутствие частичного результата.
+Other tests generate PDFs with Cyrillic text, tables, lists, columns, links, raster
+and vector graphics, page rotation, CropBox settings, and nested forms. They also
+check CLI commands, exit codes, passwords, PDF permissions, limits, and cleanup
+after failure.
 
-Тесты не требуют установленного Tesseract. `TesseractIntegrationTest` включён
-по умолчанию и проверяет настоящий OCR английского и русского текста из растрового PDF
-во всех четырёх режимах разметки с шумоподавлением, а также в папке с кириллицей и пробелами.
-`NativeImageTest` проверяет удаление шумовых точек и сохранение штрихов.
-`RotatedRussianTableOcrTest` проверяет сохранённый русский скан с обычной таблицей
-и той же таблицей, повёрнутой внутри страницы на 90° и 270°. Полная проверка
-всех ячеек и строк Markdown-таблицы включена по умолчанию, включая пустую итоговую
-ячейку и числа с десятичной запятой. Проверяется коррекция ориентации в отчёте.
-Диагностика сохраняется в `target/ocr-diagnostics/rotated-russian-table`.
-Для отключения этого теста используется `-Dpdf.ocr.rotated.enabled=false`.
-`UpsideDownTableOcrTest` проверяет таблицу на 180° без окружающего текста и запускается
-всегда, независимо от `pdf.ocr.integration.enabled` и `pdf.ocr.rotated.enabled`.
-`RasterGridDetectorTest` отбрасывает ложные сетки в заливках и на фотографиях,
-а `RasterTablesTest` проверяет сохранение неподтверждённой области для общего OCR.
-`ScannedPageOrientationTest` проверяет поворот целых растровых страниц на 90° и 270°
-при нулевом повороте в метаданных PDF. До извлечения текста и таблиц автоматически
-выбирается читаемая ориентация; исправление записывается в `ocrPages.pageRotationDegrees`.
-Контрольный снимок страницы экспортируется в этой ориентации, исходный PDF не изменяется.
-Поиск растровой сетки допускает слегка наклонённые линии и объединённую шапку.
-В широких таблицах буквенный текст уточняется отдельно по ячейкам, чтобы соседние
-колонки не перемешивались. Общие заголовки групп исключаются из собственных заголовков
-колонок; полная семантика произвольных объединённых ячеек по-прежнему не восстанавливается.
-Строки полей формы с широкими промежутками между подписью и значением сохраняют переносы.
-`EmploymentScanIntegrationTest` включается через `pdf.ocr.employment` с путём к
-предоставленному скану формы. Проверяет две страницы, десять колонок, даты и порядок
-блоков без добавления персонального PDF в Git.
-Флаг `-Dpdf.ocr.integration.enabled=false` отключает проверки с этой настройкой,
-включая `OcrMonitorTest` и OCR-вариант `MixedContentPdfTest`.
-Конвертация с выключенным OCR в `MixedContentPdfTest` и контрольные суммы моделей
-проверяются отдельно.
+`TesseractIntegrationTest` runs by default. It checks Russian and English OCR in all
+four supported segmentation modes with denoising, tests paths with Cyrillic letters
+and spaces, and verifies external models, including missing and corrupt files.
+`NativeImageTest` checks that denoising removes speckle noise and preserves strokes.
 
-`NoisyScanIntegrationTest` включается через `pdf.ocr.sample` с путём к конкретному
-`sample-scanned.pdf` (счёт INVOICE и записка MEMO). Проверяет пропадавшие заголовки,
-номер счёта, цену `$4.50`, итоговые суммы и ключевые строки. Для этого скана исходное
-разрешение составляет 200 DPI; тест включает только OCR, а `eng`, PSM 11,
-шумоподавление и 200 DPI выбираются автоматически.
-Повышение DPI при рендере не добавляет деталей к исходному растру и может изменить результат
-OCR из-за интерполяции. Пользовательский PDF в репозиторий
-не копируется. Общий флаг отключения нативных OCR-тестов также действует.
+`RotatedRussianTableOcrTest` checks a stored Russian scan with a regular table and the
+same table rotated 90° and 270° within the page. The default checks cover all cells
+and Markdown rows, including an empty total-row cell and decimal commas. The test
+verifies the reported correction and writes diagnostics to
+`target/ocr-diagnostics/rotated-russian-table`. Disable this test with
+`-Dpdf.ocr.rotated.enabled=false`.
 
-`BookScanIntegrationTest` включается через `pdf.ocr.book` с путём к `book.pdf`.
-Проверяет шесть характерных страниц: оглавление, открытие главы и четыре страницы
-с фотографиями. Включён только OCR, без указания типа документа или настроек качества.
-Проверяются заголовки, номера оглавления, английские названия,
-отсутствие ложных таблиц и ссылки на вырезанные иллюстрации. Полная книга в Git
-не добавляется. В обычных тестах книжный режим проверяется на генерируемом двуязычном
-скане, а разметка, переносы и фильтрация проверяются без нативного движка.
+`UpsideDownTableOcrTest` checks a 180° table without surrounding text and runs
+regardless of `pdf.ocr.integration.enabled` and `pdf.ocr.rotated.enabled`.
+`RasterGridDetectorTest` checks that grids suggested by shading or photographs are
+rejected. `RasterTablesTest` checks that unconfirmed regions remain visible to
+page OCR.
 
-Зависимости: [Apache PDFBox 2.x](https://pdfbox.apache.org/download.html),
-[Tabula Java 1.0.5](https://github.com/tabulapdf/tabula-java/releases/tag/v1.0.5).
-PDFBox явно обновлён до 2.0.37; транзитивные устаревшие Bouncy Castle из Tabula исключены.
+`ScannedPageOrientationTest` checks entire scanned pages rotated by 90° or 270° with
+zero rotation in the PDF metadata. The converter chooses a readable orientation
+before extracting text and tables, records the correction in
+`ocrPages[].pageRotationDegrees`, and uses that orientation in the source preview.
+The PDF on disk remains intact.
+
+Raster grid detection tolerates slightly tilted lines and merged headers. Text in
+wide tables is refined cell by cell to keep neighboring columns separate. Group
+headings are excluded from individual column headings. Lines with large gaps between
+form labels and values retain their line breaks.
+
+`EmploymentScanIntegrationTest` uses the path supplied in `pdf.ocr.employment` to
+check a two-page scanned form with ten columns, dates, and an expected block order.
+The personal PDF stays outside the repository. `-Dpdf.ocr.integration.enabled=false`
+disables tests that respect that setting, including `OcrMonitorTest` and the OCR
+variant of `MixedContentPdfTest`. The non-OCR variant and bundled model checksum
+checks run independently.
+
+`NoisyScanIntegrationTest` uses the path in `pdf.ocr.sample` for a specific
+`sample-scanned.pdf` containing an invoice and a memo. It checks headings, the invoice
+number, the `$4.50` price, totals, and key lines. For this scan, automatic analysis
+selects `eng`, PSM 11, denoising, and 200 DPI. Rendering at a higher DPI interpolates
+the original pixels and can change OCR results. The PDF stays outside the repository
+and the shared native OCR switch applies.
+
+`BookScanIntegrationTest` uses the path in `pdf.ocr.book` to check six representative
+pages from a scanned book. It covers the contents, a chapter opening, and four
+pages with photographs using automatic OCR. It checks headings, contents page
+numbers, English names, links to cropped illustrations, and the absence of spurious
+tables. The complete book stays outside the repository. The default tests cover book
+mode on a generated bilingual scan and test layout, hyphenation, and filtering
+independently of the native engine.
+
+The build pins Apache PDFBox to 2.0.37 and uses Tabula Java 1.0.5. Tabula's
+transitive Bouncy Castle dependencies are excluded.
+[Apache PDFBox](https://pdfbox.apache.org/download.html) · [Tabula Java 1.0.5](https://github.com/tabulapdf/tabula-java/releases/tag/v1.0.5)
