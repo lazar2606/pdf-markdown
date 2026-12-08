@@ -2,8 +2,10 @@ package ru.javacraft.pdfmarkdown;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import ru.javacraft.pdfmarkdown.model.Layout.Glyph;
 import ru.javacraft.pdfmarkdown.ocr.OcrEngine;
 import ru.javacraft.pdfmarkdown.ocr.OcrOptions;
+import ru.javacraft.pdfmarkdown.ocr.layout.OcrPage;
 import javax.imageio.ImageIO;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -76,6 +78,22 @@ class OcrConversionTest {
         var result = converter.convert(OcrFixtures.scan(temp.resolve("scan.pdf")), temp.resolve("result"), enabled());
         assertThat(Files.readString(result.markdown())).contains("![Страница 1]");
         assertThat(result.warnings()).extracting(ConversionResult.Warning::code).containsExactly("OCR_EMPTY", "NO_TEXT_LAYER");
+    }
+
+    /** Заменяет сомнительную транскрипцию снимком и объясняет причину в отчёте. */
+    @Test void lowConfidenceRecognitionKeepsThePageImage() throws Exception {
+        var engine = new OcrEngine() {
+            /** Имитирует слова, которые движок считает ненадёжными в масштабе страницы. */
+            @Override public List<Glyph> recognize(Path image, OcrOptions options) { return OcrFixtures.words(); }
+            /** Передаёт оценку страницы основному конвейеру. */
+            @Override public OcrPage recognizePage(Path image, OcrOptions options) {
+                return new OcrPage(recognize(image, options), List.of(), List.of(), List.of(), true);
+            }
+        };
+        var result = new PdfMarkdownConverter(engine).convert(OcrFixtures.scan(temp.resolve("scan.pdf")), temp.resolve("result"), enabled());
+        assertThat(Files.readString(result.markdown())).contains("![Страница 1]").doesNotContain("Hello мир");
+        assertThat(result.warnings()).extracting(ConversionResult.Warning::code).containsExactly("OCR_LOW_CONFIDENCE", "NO_TEXT_LAYER");
+        PdfAssertions.verifyAssets(result);
     }
 
     /** Проверяет откат результата при ошибке встроенного OCR-движка. */

@@ -14,11 +14,24 @@ public final class OcrTables {
 
     /** Требует минимум три колонки, не выдавая указатель с номерами страниц за таблицу. */
     public static List<TableBlock> select(OcrPage page, List<TableBlock> candidates) {
+        return select(page, candidates, false);
+    }
+
+    /** Дополняет подтверждённые сетки таблицами, найденными по словам OCR. */
+    public static List<TableBlock> select(OcrPage page, List<TableBlock> candidates, boolean detectBorderless) {
         List<TableBlock> result = new ArrayList<>(page.tables());
-        if (!page.isContents()) candidates.stream().filter(table -> columns(table) >= 3)
-                .filter(table -> page.tables().stream().noneMatch(known -> known.box().intersects(table.box())))
-                .filter(table -> page.pictures().stream().noneMatch(box -> box.intersects(table.box()))).forEach(result::add);
+        if (page.isContents()) return List.copyOf(result);
+        if (detectBorderless) append(result, OcrBorderlessTables.detect(page), page.pictures());
+        append(result, candidates.stream().filter(table -> columns(table) >= 3).toList(), page.pictures());
         return List.copyOf(result);
+    }
+
+    /** Не заменяет таблицы с подтверждённой геометрией и не захватывает иллюстрации. */
+    private static void append(List<TableBlock> result, List<TableBlock> candidates, List<Box> pictures) {
+        for (TableBlock table : candidates) {
+            if (result.stream().noneMatch(known -> known.box().intersects(table.box()))
+                    && pictures.stream().noneMatch(box -> box.intersects(table.box()))) result.add(table);
+        }
     }
 
     /** Считает колонки по строке разделителей, не учитывая экранированные вертикальные черты в тексте. */
@@ -32,7 +45,7 @@ public final class OcrTables {
         if (tables.isEmpty()) return page;
         List<Paragraph> paragraphs = page.paragraphs().stream().map(paragraph -> paragraph(paragraph, tables))
                 .filter(paragraph -> !paragraph.lines().isEmpty()).toList();
-        return new OcrPage(page.glyphs(), paragraphs, page.pictures(), page.tables());
+        return new OcrPage(page.glyphs(), paragraphs, page.pictures(), page.tables(), page.lowConfidence());
     }
 
     /** Удаляет опустевшие строки, не объединяя разные абзацы страницы. */

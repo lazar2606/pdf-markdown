@@ -54,7 +54,7 @@ class ConversionCliTest {
         Path output = temp.resolve("result");
         var result = run("convert", input.toString(), output.toString());
         assertThat(result.code()).isEqualTo(1);
-        assertThat(result.errors()).contains("Conversion failed:");
+        assertThat(result.errors()).contains("Conversion failed: " + ConversionException.class.getName() + ": Cannot read PDF");
         assertThat(output).doesNotExist();
         PdfAssertions.verifyNoStaging(temp);
     }

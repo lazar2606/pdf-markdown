@@ -85,12 +85,17 @@ public final class OcrBookParser {
             List<TextLine> lines = paragraph.values().stream().map(this::line).filter(line -> !line.words().isEmpty()).toList();
             if (lines.isEmpty()) continue;
             Paragraph value = new Paragraph(lines);
-            long letters = value.words().stream().flatMapToInt(word -> word.text().codePoints()).filter(Character::isLetter).count();
-            boolean number = value.words().size() == 1 && value.words().get(0).text().matches("\\d{1,4}");
-            double confidence = value.words().stream().mapToDouble(Word::confidence).average().orElse(0);
-            if (region || (letters >= 2 || number) && confidence >= 35) result.add(value);
+            if (region || hasReadableText(value.words())) result.add(value);
         }
         return List.copyOf(result);
+    }
+
+    /** Сохраняет отдельные колонки чисел, отбрасывая блоки из одних случайных знаков. */
+    private boolean hasReadableText(List<Word> words) {
+        double confidence = words.stream().mapToDouble(Word::confidence).average().orElse(0);
+        long letters = words.stream().flatMapToInt(word -> word.text().codePoints()).filter(Character::isLetter).count();
+        return confidence >= 35 && (letters >= 2 || words.stream()
+                .anyMatch(word -> word.confidence() >= 35 && OcrNumbers.isValue(word.text())));
     }
 
     /** Удаляет отдельно стоящий номер страницы, сохраняя номер главы рядом с её названием. */

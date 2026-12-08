@@ -7,7 +7,8 @@ import java.util.List;
 import java.util.ArrayList;
 
 /** Содержит распознанный текст и независимую от нативной памяти разметку страницы. */
-public record OcrPage(List<Glyph> glyphs, List<Paragraph> paragraphs, List<Box> pictures, List<TableBlock> tables) {
+public record OcrPage(List<Glyph> glyphs, List<Paragraph> paragraphs, List<Box> pictures, List<TableBlock> tables,
+                      boolean lowConfidence) {
     /** Защищает результаты от изменений после освобождения нативного движка. */
     public OcrPage {
         glyphs = List.copyOf(glyphs);
@@ -21,8 +22,13 @@ public record OcrPage(List<Glyph> glyphs, List<Paragraph> paragraphs, List<Box> 
         this(glyphs, paragraphs, pictures, List.of());
     }
 
+    /** Сохраняет прежний конструктор для результатов без отдельной оценки страницы. */
+    public OcrPage(List<Glyph> glyphs, List<Paragraph> paragraphs, List<Box> pictures, List<TableBlock> tables) {
+        this(glyphs, paragraphs, pictures, tables, false);
+    }
+
     /** Добавляет подтверждённые таблицы после распознавания текста вне их областей. */
-    public OcrPage withTables(List<TableBlock> values) { return new OcrPage(glyphs, paragraphs, pictures, values); }
+    public OcrPage withTables(List<TableBlock> values) { return new OcrPage(glyphs, paragraphs, pictures, values, lowConfidence); }
 
     /** Оборачивает результат движка, который возвращает только слова и координаты. */
     public static OcrPage text(List<Glyph> glyphs) { return new OcrPage(glyphs, List.of(), List.of()); }
@@ -41,7 +47,7 @@ public record OcrPage(List<Glyph> glyphs, List<Paragraph> paragraphs, List<Box> 
             heading.words().stream().map(Word::glyph).forEach(words::add);
         }
         merged.addAll(paragraphs);
-        return new OcrPage(words, merged, pictures, tables);
+        return new OcrPage(words, merged, pictures, tables, lowConfidence);
     }
 
     /** Не принимает упоминание содержания в обычном предложении за оглавление. */

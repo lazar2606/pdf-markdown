@@ -104,6 +104,7 @@ public final class TesseractOcrEngine implements OcrEngine {
             tsv = TesseractTsvParser.HEADER + tsv;
             if (region) return OcrBookParser.parse(tsv, options.dpi(), new OcrRegions(List.of(), List.of()), true);
             if (options.bookLayout()) return OcrBookParser.parse(tsv, options.dpi(), OcrRegionReader.read(api, options.dpi()));
+            if (options.pageSegMode() == 11) return TesseractTsvParser.parseSparsePage(tsv, options.dpi());
             return OcrPage.text(TesseractTsvParser.parse(tsv, options.dpi()));
         } finally {
             TessDeleteText(text);

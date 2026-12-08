@@ -30,7 +30,7 @@ public final class ConversionCli {
             printResult(result, out, err);
             return 0;
         } catch (Exception error) {
-            err.println("Conversion failed: " + error.getMessage());
+            err.println("Conversion failed: " + error);
             return 1;
         }
     }

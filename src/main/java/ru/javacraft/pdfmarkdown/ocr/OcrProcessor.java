@@ -71,8 +71,13 @@ public final class OcrProcessor {
         RasterTables.Result tables = RasterTables.recognize(image, selected, engine);
         OcrPage result = engine.recognizePage(image, selected);
         if (options.ocr().automatic() && AutomaticOcr.englishRetry(result, selected)) {
-            selected = new OcrOptions(true, "eng", selected.timeoutSeconds(), dpi, selected.pageSegMode(), selected.denoise());
-            result = engine.recognizePage(image, selected);
+            OcrOptions english = new OcrOptions(true, "eng", selected.timeoutSeconds(), dpi,
+                    selected.pageSegMode(), selected.denoise(), selected.bookLayout());
+            OcrPage retry = engine.recognizePage(image, english);
+            if (!retry.lowConfidence() && !retry.glyphs().isEmpty()) {
+                selected = english;
+                result = retry;
+            }
         }
         decisions.add(new Decision(page, options.ocr().automatic() ? "automatic" : "manual", selected, tables.orientations(), rotation));
         return result.withTables(tables.tables());

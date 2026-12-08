@@ -64,7 +64,8 @@ final class PageConversion {
 
     /** Совмещает абзацы, иллюстрации и таблицы, не выдавая оглавление за таблицу. */
     private String structuredMarkdown() throws IOException {
-        tables = OcrTables.select(recognizedPage, tables);
+        tables = OcrTables.select(recognizedPage, tables, options.detectBorderlessTables());
+        warnAboutTables();
         return pageHeader() + new OcrBookRenderer(assets).render(number, recognizedPage,
                 PageGeometry.width(page), PageGeometry.height(page), tables);
     }
@@ -80,10 +81,14 @@ final class PageConversion {
         List<Glyph> original = extractor.extract(page);
         if (!options.ocr().enabled() || original.stream().anyMatch(glyph -> !glyph.text().isBlank())) return original;
         recognizedPage = ocr.recognizePage(number);
+        if (recognizedPage.lowConfidence()) {
+            warn("OCR_LOW_CONFIDENCE", "Tesseract распознал текст с низкой достоверностью; сверьтесь с исходным сканом.");
+            recognizedPage = new OcrPage(List.of(), List.of(), recognizedPage.pictures(), recognizedPage.tables(), true);
+        }
         List<Glyph> recognized = recognizedPage.glyphs();
         ocrApplied = !recognizedPage.tables().isEmpty() || recognized.stream().anyMatch(glyph -> !glyph.text().isBlank());
         if (ocrApplied) warn("OCR_APPLIED", "Текст распознан Tesseract; проверьте его по исходному скану.");
-        else warn("OCR_EMPTY", "OCR не обнаружил текст: страница сохранена изображением.");
+        else if (!recognizedPage.lowConfidence()) warn("OCR_EMPTY", "OCR не обнаружил текст: страница сохранена изображением.");
         return recognized;
     }
 
@@ -118,8 +123,13 @@ final class PageConversion {
     /** Добавляет готовые таблицы и предупреждает о неоднозначной структуре ячеек. */
     private void addTables() {
         for (TableBlock table : tables) blocks.add(new Block(table.box(), table.markdown(), Kind.TABLE));
+        warnAboutTables();
+    }
+
+    /** Отмечает таблицы, которым нужна сверка с исходной страницей. */
+    private void warnAboutTables() {
         if (tables.stream().anyMatch(TableBlock::needsReview)) {
-            warn("TABLE_LAYOUT_REVIEW", "Таблица содержит пустые или объединённые ячейки: проверьте её по снимку страницы.");
+            warn("TABLE_LAYOUT_REVIEW", "Проверьте структуру и значения таблицы по снимку страницы.");
         }
     }
 

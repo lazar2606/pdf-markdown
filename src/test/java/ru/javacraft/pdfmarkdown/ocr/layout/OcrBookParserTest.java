@@ -9,6 +9,16 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Проверяет сохранение абзацев и исключение графики без загрузки нативного OCR. */
 class OcrBookParserTest {
+    /** Сохраняет числовую колонку из отдельного абзаца, если значения уверенно распознаны. */
+    @Test void preservesStandaloneNumericColumn() throws Exception {
+        String tsv = TesseractTsvParser.HEADER + "1\t1\t0\t0\t0\t0\t0\t0\t600\t800\t-1\t\n"
+                + word(1, 1, 500, 300, "$960.00", 95) + word(1, 2, 500, 320, "₹1,745.00", 90)
+                + word(1, 3, 500, 340, "41,280", 95) + word(2, 1, 500, 400, "?*", 95)
+                + word(3, 1, 500, 420, "2,420", 15);
+        var result = OcrBookParser.parse(tsv, 72, new OcrRegions(List.of(), List.of()));
+        assertThat(result.glyphs()).extracting(glyph -> glyph.text().strip()).containsExactly("$960.00", "₹1,745.00", "41,280");
+    }
+
     /** Не теряет десятичные суммы и длинные числовые значения в отдельных абзацах таблицы. */
     @Test void preservesDecimalAndMarginalNumbersInsideTableRegion() throws Exception {
         String tsv = TesseractTsvParser.HEADER + "1\t1\t0\t0\t0\t0\t0\t0\t600\t800\t-1\t\n"
